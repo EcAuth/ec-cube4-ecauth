@@ -50,7 +50,9 @@ class CustomerChangeListener
         }
 
         $Config = $entityManager->find(Config::class, 1);
-        $clientId = $Config ? (string) $Config->getFrontClientId() : '';
+        // お客様用の設定を一時的に空にしている間の変更も記録し、同じ Client ID に戻したときに送る。
+        // 一度も設定していない店舗では、どちらも空なので記録しない。
+        $clientId = $Config ? (string) ($Config->getFrontClientId() ?: $Config->getFrontSubjectClientId()) : '';
         if ($clientId === '') {
             return;
         }

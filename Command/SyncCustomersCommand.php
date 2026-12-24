@@ -35,14 +35,14 @@ class SyncCustomersCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
         $pending = $this->sender->countPending();
-        $succeeded = $pending === 0 || $this->sender->send($pending, true);
+        $result = $pending === 0 ? ['processed' => 0, 'failed' => false] : $this->sender->send($pending, true);
         $remaining = $this->sender->countPending();
-        if (!$succeeded) {
+        if ($result['failed']) {
             $io->error(sprintf('送信に失敗しました。未送信: %d 件。原因はログを確認してください。', $remaining));
 
             return 1;
         }
-        $io->success(sprintf('%d 件を処理しました。未送信: %d 件', $pending, $remaining));
+        $io->success(sprintf('%d 件を処理しました。未送信: %d 件', $result['processed'], $remaining));
 
         return 0;
     }

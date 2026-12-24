@@ -317,7 +317,7 @@ EcAuth は、確認済みのメールアドレスが同じユーザーを 1 つ�
 `plg_ecauth_login43_customer_sync` に記録し、`CustomerSyncListener` が `kernel.terminate` で送る。
 優先度は本体の `TransactionListener`（0）より後にする。確定の前に送ると、変更が取り消された
 ときに、有効な会員のパスキーを消してしまう。会員の状態は送る直前にも確かめる
-（`CustomerSyncPolicy`）。
+（`CustomerSyncPolicy`）。確かめてから送り終えるまでは、会員の行をロックして変更を待たせる。
 
 ### 店舗に画面を足すときは `dtb_page` に登録する
 
