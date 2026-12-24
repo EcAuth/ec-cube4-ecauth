@@ -65,7 +65,7 @@ class EcAuthCallbackController extends AbstractController
      * EcAuth 認証コールバック（認証不要）
      *
      * 管理者と会員で共通の URL。state が会員のログインで保存した値と一致すれば会員として、
-     * それ以外は管理者として扱う。
+     * 管理者のログインで保存した値と一致すれば管理者として扱う。
      *
      * @Route("/ecauth/callback", name="ecauth_callback", methods={"GET"})
      */
@@ -76,8 +76,11 @@ class EcAuthCallbackController extends AbstractController
         if ($customerLogin !== null) {
             return $this->completeCustomerLogin($request, $customerLogin);
         }
-        if (!$session->has('ecauth_state') && $this->customerPasskeyService->isAvailable()) {
+        $adminState = (string) $session->get('ecauth_state');
+        $isAdminCallback = $adminState !== '' && hash_equals($adminState, (string) $request->query->get('state'));
+        if (!$isAdminCallback && $this->customerPasskeyService->isAvailable()) {
             // 会員が期限切れや再読み込みでここに来たときに、管理画面の URL へ案内しない。
+            // 管理者の処理に渡すと state が消費され、同じブラウザで進行中の管理者のログインも失敗する。
             return $this->redirectToCustomerLogin($session, CustomerLoginSession::SCREEN_MYPAGE);
         }
 

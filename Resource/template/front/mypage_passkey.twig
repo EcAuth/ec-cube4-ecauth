@@ -50,12 +50,13 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    addButton.addEventListener('click', function() {
-        if (location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
-            show(MESSAGES.not_supported);
+    if (location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
+        show(MESSAGES.not_supported);
 
-            return;
-        }
+        return;
+    }
+    addButton.hidden = false;
+    addButton.addEventListener('click', function() {
         showStep(reauthStep);
         passwordInput.focus();
     });
@@ -213,7 +214,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     {% endif %}
 
                     <div style="margin-top: 24px; max-width: 420px;">
-                        <button type="button" id="ecauth-passkey-add" class="ec-blockBtn--action">{{ 'ecauth_login43.front.mypage.add'|trans }}</button>
+                        <button type="button" id="ecauth-passkey-add" class="ec-blockBtn--action" hidden>{{ 'ecauth_login43.front.mypage.add'|trans }}</button>
 
                         <div id="ecauth-passkey-reauth" hidden>
                             <h2 style="font-size: 18px;">{{ 'ecauth_login43.front.mypage.reauth.title'|trans }}</h2>
