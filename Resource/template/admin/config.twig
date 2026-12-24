@@ -84,6 +84,39 @@
                         </div>
                     </div>
 
+                    {# お客様用（会員のパスキー）。管理者用とは別の Client なので、欄もカードごと分ける。 #}
+                    <div class="card rounded border-0 mb-4" id="ecauth-front-settings">
+                        <div class="card-header"><span>{{ 'ecauth_login43.admin.config.front.header'|trans }}</span></div>
+                        <div class="card-body">
+                            <p class="mb-3">{{ 'ecauth_login43.admin.config.front.description'|trans }}</p>
+                            <div class="row mb-2">
+                                <div class="col-3">
+                                    <span>{{ 'ecauth_login43.admin.config.front.client_id'|trans }}</span>
+                                </div>
+                                <div class="col">
+                                    {{ form_widget(form.front_client_id, { attr: { 'data-saved': saved_front_subject_client_id } }) }}
+                                    {{ form_errors(form.front_client_id) }}
+                                    <p class="form-text text-muted">{{ 'ecauth_login43.admin.config.front.client_changed.caution'|trans }}</p>
+                                </div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-3">
+                                    <span>{{ 'ecauth_login43.admin.config.front.client_secret'|trans }}</span>
+                                </div>
+                                <div class="col">
+                                    {{ form_widget(form.front_client_secret, { attr: has_front_client_secret ? { placeholder: '••••••••••••••••' } : {} }) }}
+                                    {{ form_errors(form.front_client_secret) }}
+                                </div>
+                            </div>
+                            {% if not customer_activate_enabled %}
+                                <div class="alert alert-warning mt-3 mb-0" id="ecauth-customer-activate-notice">
+                                    <p class="mb-2">{{ 'ecauth_login43.admin.config.front.customer_activate.notice'|trans }}</p>
+                                    <a href="{{ url('admin_setting_shop') }}">{{ 'ecauth_login43.admin.config.front.customer_activate.link'|trans }}</a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
                     {# 高度な設定の中にエラーがある場合は開いた状態で描画する。
                        折りたたんだままだとエラー文言が見えず、保存されない理由が分からなくなる
                        （EcAuthDocs #101 で EcAuth URL の許可リスト検証を追加したため）。 #}
@@ -210,12 +243,23 @@
         // ConfigController が保存前後の client_id を比較して決めるので、JS を経由しない
         // 送信（curl 等）でもサーバー側の判断と食い違わない。
         document.addEventListener('DOMContentLoaded', function () {
-            var input = document.getElementById('{{ form.client_id.vars.id }}');
+            confirmOnChange(
+                '{{ form.client_id.vars.id }}',
+                '{{ 'ecauth_login43.admin.config.tenant_changed.confirm'|trans|e('js') }}'
+            );
+            confirmOnChange(
+                '{{ form.front_client_id.vars.id }}',
+                '{{ 'ecauth_login43.admin.config.front.client_changed.confirm'|trans|e('js') }}',
+                // お客様用は空にして保存しても会員の紐付けを消さない。
+                true
+            );
+        });
+
+        function confirmOnChange(inputId, message, ignoreEmpty) {
+            var input = document.getElementById(inputId);
             if (!input || !input.form) {
                 return;
             }
-
-            var CONFIRM_MESSAGE = '{{ 'ecauth_login43.admin.config.tenant_changed.confirm'|trans|e('js') }}';
 
             input.form.addEventListener('submit', function (event) {
                 var saved = (input.getAttribute('data-saved') || '').trim();
@@ -223,14 +267,14 @@
 
                 // 初回登録（保存済みが空）と、変更なしのときは確認しない。
                 // 判定条件は TenantChangePolicy::hasClientIdChanged() と揃えてある。
-                if (saved === '' || saved === current) {
+                if (event.defaultPrevented || saved === '' || saved === current || (ignoreEmpty && current === '')) {
                     return;
                 }
 
-                if (!window.confirm(CONFIRM_MESSAGE)) {
+                if (!window.confirm(message)) {
                     event.preventDefault();
                 }
             });
-        });
+        }
     </script>
 {% endblock %}

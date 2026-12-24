@@ -17,13 +17,9 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Pin auth-js version in services.yaml
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          AUTH_JS_VERSION=$(node -e "console.log(require('./node_modules/@ecauth/auth-js/package.json').version)")
-          echo "Pinning @ecauth/auth-js version to ${AUTH_JS_VERSION}"
-          sed -i "s/ecauth_auth_js_version: 'latest'/ecauth_auth_js_version: '${AUTH_JS_VERSION}'/" Resource/config/services.yaml
+      # 同梱した auth-js が、公開済みの版と違うまま配布されるのを防ぐ。
+      - name: Verify bundled auth-js against npm
+        run: .github/scripts/verify-auth-js.sh
 
       - name: Packaging
         working-directory: ../

@@ -357,3 +357,121 @@ test.describe.serial('#52: 接続先テナントの切り替え', () => {
     expect(dialogs).toHaveLength(0);
   });
 });
+
+/**
+ * お客様用（会員のパスキー）の接続設定。
+ *
+ * 直前の describe が保存した状態（管理者用 = テナント C、URL は手動指定）から始まる。
+ * ここで使う Client ID は EcAuth に存在しないので、接続先の確認は「確認できない」になる。
+ * 接続先が違う場合などの分岐は Tests/Unit/FrontClientPolicyTest.php が網羅している。
+ */
+test.describe.serial('お客様用の接続設定', () => {
+  const ADMIN_ID = 'input[name="config[client_id]"]';
+  const FRONT_ID = 'input[name="config[front_client_id]"]';
+  const FRONT_SECRET = 'input[name="config[front_client_secret]"]';
+  const HEX_A = '0123456789abcdef0123456789abcdef';
+  const HEX_B = 'fedcba9876543210fedcba9876543210';
+  const FRONT_A = `ec-e2e-shop-front-${HEX_A}`;
+  const FRONT_B = `ec-e2e-shop-front-${HEX_B}`;
+
+  const save = async (page: Page) => {
+    await page.click('button[type="submit"]');
+    await page.waitForLoadState('load');
+  };
+
+  test.beforeEach(async ({ page }) => {
+    // client-resolve は実ネットワークを叩くため、失敗時のタイムアウトを見込む
+    test.setTimeout(120000);
+    await page.goto(`${ADMIN_URL}/login`);
+    await page.fill('input[name="login_id"]', LOGIN_ID);
+    await page.fill('input[name="password"]', PASSWORD);
+    await page.click('button[type="submit"]');
+    await page.waitForURL(`**${ADMIN_URL}/**`);
+    await page.goto(`${ADMIN_URL}/ecauth_login43/config`);
+  });
+
+  test('管理者用とお客様用の欄が分かれて表示される', async ({ page }) => {
+    await expect(page.getByText('管理者用 Client ID', { exact: true })).toBeVisible();
+    await expect(page.getByText('お客様用 Client ID', { exact: true })).toBeVisible();
+    await expect(page.locator(FRONT_ID)).toHaveValue('');
+    // 確認メールは既定で有効なので、案内は出ない
+    await expect(page.locator('#ecauth-customer-activate-notice')).toHaveCount(0);
+  });
+
+  test('逆の欄に入力すると保存できない', async ({ page }) => {
+    captureDialogs(page, 'accept');
+
+    await page.fill(ADMIN_ID, FRONT_A);
+    await page.fill('input[name="config[client_secret]"]', 'secret');
+    await page.fill(FRONT_ID, `ec-e2e-shop-${HEX_A}`);
+    await page.fill(FRONT_SECRET, 'secret');
+    await save(page);
+
+    await expect(page.locator('text=これはお客様用の Client ID です')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator('text=これは管理者用の Client ID です')).toBeVisible();
+    await expect(page.locator('.alert-success')).toHaveCount(0);
+
+    await page.goto(`${ADMIN_URL}/ecauth_login43/config`);
+    await expect(page.locator(ADMIN_ID)).toHaveValue('ecauth-e2e-tenant-c');
+    await expect(page.locator(FRONT_ID)).toHaveValue('');
+  });
+
+  test('Client Secret が空なら保存できない', async ({ page }) => {
+    await page.fill(FRONT_ID, FRONT_A);
+    await save(page);
+
+    await expect(page.locator('text=お客様用 Client ID に対応する Client Secret を入力してください')).toBeVisible();
+    await expect(page.locator('.alert-success')).toHaveCount(0);
+  });
+
+  test('保存できる（接続先を確認できなければ警告する）', async ({ page }) => {
+    await page.fill(FRONT_ID, FRONT_A);
+    await page.fill(FRONT_SECRET, 'secret-a');
+    await save(page);
+
+    await expect(page.locator('.alert-success')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator(FLASH_WARNING, { hasText: '同じショップのものか確認できませんでした' })).toBeVisible();
+    await expect(page.locator(FRONT_ID)).toHaveValue(FRONT_A);
+    await expect(page.locator(FRONT_ID)).toHaveAttribute('data-saved', FRONT_A);
+    // secret は画面に戻さない
+    await expect(page.locator(FRONT_SECRET)).toHaveValue('');
+    await expect(page.locator(FRONT_SECRET)).toHaveAttribute('placeholder', /•/);
+  });
+
+  test('空にして保存するときは確認せず、別の Client ID に変えるときは確認する', async ({ page }) => {
+    const dialogs = captureDialogs(page, 'accept');
+
+    await page.fill(FRONT_ID, '');
+    await save(page);
+    await expect(page.locator('.alert-success')).toBeVisible();
+    expect(dialogs).toHaveLength(0);
+    await expect(page.locator(FRONT_ID)).toHaveValue('');
+
+    // 空にする前の Client ID を覚えているので、別の ID なら確認が出る
+    await page.fill(FRONT_ID, FRONT_B);
+    await page.fill(FRONT_SECRET, 'secret-b');
+    await save(page);
+    await expect(page.locator('.alert-success')).toBeVisible({ timeout: 60000 });
+    expect(dialogs).toHaveLength(1);
+    expect(dialogs[0]).toContain('会員が登録したパスキー');
+  });
+
+  test('後始末: お客様用を空に戻す', async ({ page }) => {
+    await page.fill(FRONT_ID, '');
+    await save(page);
+    await expect(page.locator('.alert-success')).toBeVisible();
+  });
+});
+
+test('管理画面のログイン画面は、同梱した auth-js を自サイトから読み込む', async ({ page }) => {
+  const external: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('cdn.ec-auth.io')) external.push(request.url());
+  });
+  await page.goto(`${ADMIN_URL}/login`);
+
+  const src = await page.locator('script[src*="ecauth-auth.umd.js"]').getAttribute('src');
+  expect(src).toMatch(/\/html\/plugin\/EcAuthLogin43\/assets\/js\/ecauth-auth\.umd\.js\?v=/);
+  expect(await page.evaluate(() => typeof (window as any).EcAuth?.webauthn?.authenticate)).toBe('function');
+  expect(external).toEqual([]);
+});

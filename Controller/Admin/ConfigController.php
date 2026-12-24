@@ -3,11 +3,16 @@
 namespace Plugin\EcAuthLogin43\Controller\Admin;
 
 use Eccube\Controller\AbstractController;
+use Eccube\Repository\BaseInfoRepository;
+use Plugin\EcAuthLogin43\Entity\Config;
 use Plugin\EcAuthLogin43\Form\Type\Admin\ConfigType;
 use Plugin\EcAuthLogin43\Repository\ConfigRepository;
 use Plugin\EcAuthLogin43\Service\AdminPasswordLoginPolicy;
 use Plugin\EcAuthLogin43\Service\BaseUrlValidator;
+use Plugin\EcAuthLogin43\Service\ClientPurpose;
 use Plugin\EcAuthLogin43\Service\ClientResolveService;
+use Plugin\EcAuthLogin43\Service\CustomerSubjectService;
+use Plugin\EcAuthLogin43\Service\FrontClientPolicy;
 use Plugin\EcAuthLogin43\Service\PasskeyAuthService;
 use Plugin\EcAuthLogin43\Service\TenantChangePolicy;
 use Sensio\Bundle\FrameworkExtraBundle\Configuration\Template;
@@ -41,9 +46,24 @@ class ConfigController extends AbstractController
     protected $tenantChangePolicy;
 
     /**
+     * @var FrontClientPolicy
+     */
+    protected $frontClientPolicy;
+
+    /**
      * @var PasskeyAuthService
      */
     protected $passkeyAuthService;
+
+    /**
+     * @var CustomerSubjectService
+     */
+    protected $customerSubjectService;
+
+    /**
+     * @var BaseInfoRepository
+     */
+    protected $baseInfoRepository;
 
     /**
      * @var AdminPasswordLoginPolicy
@@ -71,12 +91,22 @@ class ConfigController extends AbstractController
      */
     protected $mypageUrl;
 
+    /**
+     * client-resolve の結果。1 回の保存で同じ Client ID を何度も問い合わせないために持つ。
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private $resolvedClients = [];
+
     public function __construct(
         ConfigRepository $configRepository,
         ClientResolveService $clientResolveService,
         BaseUrlValidator $baseUrlValidator,
         TenantChangePolicy $tenantChangePolicy,
+        FrontClientPolicy $frontClientPolicy,
         PasskeyAuthService $passkeyAuthService,
+        CustomerSubjectService $customerSubjectService,
+        BaseInfoRepository $baseInfoRepository,
         AdminPasswordLoginPolicy $adminPasswordLoginPolicy,
         TranslatorInterface $translator,
         string $signupUrl,
@@ -86,7 +116,10 @@ class ConfigController extends AbstractController
         $this->clientResolveService = $clientResolveService;
         $this->baseUrlValidator = $baseUrlValidator;
         $this->tenantChangePolicy = $tenantChangePolicy;
+        $this->frontClientPolicy = $frontClientPolicy;
         $this->passkeyAuthService = $passkeyAuthService;
+        $this->customerSubjectService = $customerSubjectService;
+        $this->baseInfoRepository = $baseInfoRepository;
         $this->adminPasswordLoginPolicy = $adminPasswordLoginPolicy;
         $this->translator = $translator;
         $this->signupUrl = $signupUrl;
@@ -106,13 +139,12 @@ class ConfigController extends AbstractController
     public function index(Request $request)
     {
         $Config = $this->configRepository->get();
-        $hasClientSecret = $Config && $Config->getClientSecret() !== null && $Config->getClientSecret() !== '';
-
         // フォームは configRepository が返した「管理対象エンティティ」に直接バインドされる。
         // handleRequest() を通した時点で $Config の値は入力値で上書きされてしまうため、
         // 新旧比較に使う値はここで退避しておく必要がある（#52）。
-        $previousClientId = $Config !== null ? (string) $Config->getClientId() : '';
-        $savedBaseUrl = $Config !== null ? (string) $Config->getEcauthBaseUrl() : '';
+        $saved = $Config !== null ? clone $Config : new Config();
+        $previousClientId = (string) $saved->getClientId();
+        $savedBaseUrl = (string) $saved->getEcauthBaseUrl();
 
         $form = $this->createForm(ConfigType::class, $Config);
         $form->handleRequest($request);
@@ -127,6 +159,10 @@ class ConfigController extends AbstractController
                 $Config->getClientId(),
             );
 
+            if (!$this->validateClientPurposes($form, $Config, $saved)) {
+                return $this->createViewParameters($form, $saved);
+            }
+
             $clientSecret = $form->get('client_secret')->getData();
 
             // 接続先が変わるのに Client Secret が空だと、前のテナントの secret が
@@ -137,7 +173,7 @@ class ConfigController extends AbstractController
                     new FormError($this->translator->trans('ecauth_login43.admin.config.tenant_changed.secret_required')),
                 );
 
-                return $this->createViewParameters($form, $hasClientSecret, $previousClientId);
+                return $this->createViewParameters($form, $saved);
             }
 
             $inputUrl = trim((string) $Config->getEcauthBaseUrl());
@@ -151,7 +187,7 @@ class ConfigController extends AbstractController
 
             $reusedBaseUrl = null;
             if ($inputUrl === '') {
-                $resolved = $this->clientResolveService->resolve((string) $Config->getClientId());
+                $resolved = $this->resolveClient((string) $Config->getClientId());
                 if ($resolved['success']) {
                     $candidateUrl = $resolved['base_url'];
                     // client-resolve 応答も無条件には信頼しない。応答が汚染されると
@@ -173,7 +209,7 @@ class ConfigController extends AbstractController
                         new FormError($this->translator->trans('ecauth_login43.admin.config.client_resolve.failed')),
                     );
 
-                    return $this->createViewParameters($form, $hasClientSecret, $previousClientId);
+                    return $this->createViewParameters($form, $saved);
                 }
             } else {
                 $candidateUrl = $inputUrl;
@@ -186,7 +222,12 @@ class ConfigController extends AbstractController
                     new FormError($this->translator->trans('ecauth_login43.admin.config.base_url.not_allowed')),
                 );
 
-                return $this->createViewParameters($form, $hasClientSecret, $previousClientId);
+                return $this->createViewParameters($form, $saved);
+            }
+
+            $frontTenant = $this->validateFrontClient($form, $Config, $saved, $normalizedUrl);
+            if ($frontTenant === null) {
+                return $this->createViewParameters($form, $saved);
             }
 
             $Config->setEcauthBaseUrl($normalizedUrl);
@@ -200,6 +241,7 @@ class ConfigController extends AbstractController
             // 作らないため（EC-CUBE 本体の TransactionListener がリクエスト全体を
             // 1 トランザクションに包むので、commit も一括で行われる）。
             $cleared = $clientIdChanged ? $this->passkeyAuthService->clearAllEcauthSubjects() : 0;
+            $customerCleared = $this->applyFrontClient($form, $Config, $saved);
 
             $this->entityManager->persist($Config);
             $this->entityManager->flush();
@@ -216,10 +258,163 @@ class ConfigController extends AbstractController
                 );
             }
 
+            if ($customerCleared > 0) {
+                $this->addWarning(
+                    $this->translator->trans(
+                        'ecauth_login43.admin.config.front.client_changed.cleared',
+                        ['%count%' => $customerCleared],
+                    ),
+                    'admin',
+                );
+            }
+            if ($frontTenant === FrontClientPolicy::TENANT_UNVERIFIED) {
+                $this->addWarning('ecauth_login43.admin.config.front.tenant_unverified', 'admin');
+            }
+
             return $this->redirectToRoute('ecauth_login43_admin_config');
         }
 
-        return $this->createViewParameters($form, $hasClientSecret, $previousClientId);
+        return $this->createViewParameters($form, $saved);
+    }
+
+    /**
+     * 管理者用とお客様用の Client ID が、逆の欄に入っていないかを確かめる。
+     *
+     * 管理者用を変えて保存すると全管理者のパスキーの紐付けを消すので、保存後の警告では
+     * 間に合わない。ここでエラーにして保存を止める。保存済みの値のままなら確かめない。
+     */
+    private function validateClientPurposes(FormInterface $form, Config $Config, Config $saved): bool
+    {
+        $clientId = trim((string) $Config->getClientId());
+        $frontClientId = trim((string) $Config->getFrontClientId());
+        $valid = true;
+
+        if ($clientId !== trim((string) $saved->getClientId())
+            && $this->detectPurpose($clientId) === ClientPurpose::FRONT) {
+            $this->addFormError($form, 'client_id', 'ecauth_login43.admin.config.purpose.front_in_admin');
+            $valid = false;
+        }
+
+        if ($frontClientId !== ''
+            && ($frontClientId === $clientId
+                || ($frontClientId !== trim((string) $saved->getFrontClientId())
+                    && $this->detectPurpose($frontClientId) === ClientPurpose::ADMIN))) {
+            $this->addFormError($form, 'front_client_id', 'ecauth_login43.admin.config.purpose.admin_in_front');
+            $valid = false;
+        }
+
+        return $valid;
+    }
+
+    private function detectPurpose(string $clientId): ?string
+    {
+        $purpose = $this->frontClientPolicy->detectPurpose($clientId);
+        if ($purpose !== ClientPurpose::FRONT) {
+            return $purpose;
+        }
+
+        // 組織コードが -front で終わるサイトの管理者用かもしれないので、組織コードで確かめる。
+        $resolved = $this->resolveClient($clientId);
+
+        return $this->frontClientPolicy->detectPurpose($clientId, $resolved['tenant_name'] ?? null);
+    }
+
+    /**
+     * お客様用の接続設定を検証する。
+     *
+     * @return string|null 接続先の確認結果（FrontClientPolicy の定数）。エラーがあれば null
+     */
+    private function validateFrontClient(FormInterface $form, Config $Config, Config $saved, string $baseUrl): ?string
+    {
+        $frontClientId = trim((string) $Config->getFrontClientId());
+        $frontSecret = (string) $form->get('front_client_secret')->getData();
+
+        if ($frontClientId === '') {
+            if ($frontSecret === '') {
+                return FrontClientPolicy::TENANT_MATCH;
+            }
+            $this->addFormError($form, 'front_client_id', 'ecauth_login43.admin.config.front.client_id_required');
+
+            return null;
+        }
+
+        $changed = $frontClientId !== trim((string) $saved->getFrontClientId());
+        if ($frontSecret === '' && ($changed || (string) $saved->getFrontClientSecret() === '')) {
+            $this->addFormError($form, 'front_client_secret', 'ecauth_login43.admin.config.front.secret_required');
+
+            return null;
+        }
+
+        $clientId = trim((string) $Config->getClientId());
+        if (!$changed
+            && $clientId === trim((string) $saved->getClientId())
+            && $baseUrl === (string) $saved->getEcauthBaseUrl()) {
+            return FrontClientPolicy::TENANT_MATCH;
+        }
+
+        $tenant = $this->frontClientPolicy->checkTenant(
+            $this->resolveClient($clientId),
+            $this->resolveClient($frontClientId),
+            $baseUrl,
+        );
+        if ($tenant === FrontClientPolicy::TENANT_MISMATCH) {
+            $this->addFormError($form, 'front_client_id', 'ecauth_login43.admin.config.front.tenant_mismatch');
+
+            return null;
+        }
+        if ($tenant === FrontClientPolicy::TENANT_NOT_FOUND) {
+            $this->addFormError($form, 'front_client_id', 'ecauth_login43.admin.config.front.not_found');
+
+            return null;
+        }
+
+        return $tenant;
+    }
+
+    /**
+     * 検証済みのお客様用の接続設定を反映する。flush は呼び出し側で行う。
+     *
+     * Client ID を空にしたときは会員の紐付けを残す。一時的に止めて同じ Client ID で
+     * 戻したときに、会員のパスキーがそのまま使えるようにするため。
+     *
+     * @return int 紐付けを解除した会員の数
+     */
+    private function applyFrontClient(FormInterface $form, Config $Config, Config $saved): int
+    {
+        $frontClientId = trim((string) $Config->getFrontClientId());
+        if ($frontClientId === '') {
+            $Config->setFrontClientId(null);
+            $Config->setFrontClientSecret(null);
+
+            return 0;
+        }
+
+        $frontSecret = (string) $form->get('front_client_secret')->getData();
+        if ($frontSecret !== '') {
+            $Config->setFrontClientSecret($frontSecret);
+        }
+        $Config->setFrontSubjectClientId($frontClientId);
+
+        return $this->tenantChangePolicy->hasClientIdChanged($saved->getFrontSubjectClientId(), $frontClientId)
+            ? $this->customerSubjectService->clearAll()
+            : 0;
+    }
+
+    /**
+     * @return array<string, mixed> ClientResolveService::resolve() の戻り値
+     */
+    private function resolveClient(string $clientId): array
+    {
+        if (!isset($this->resolvedClients[$clientId])) {
+            $this->resolvedClients[$clientId] = $this->clientResolveService->resolve($clientId);
+        }
+
+        return $this->resolvedClients[$clientId];
+    }
+
+    private function addFormError(FormInterface $form, string $field, string $messageId): void
+    {
+        $form->get($field)->addError(new FormError($this->translator->trans($messageId)));
     }
 
     /**
@@ -263,18 +458,23 @@ class ConfigController extends AbstractController
     }
 
     /**
-     * @param string $savedClientId 保存済みの client_id（テンプレートの確認ダイアログ判定に使う）
+     * @param Config $saved 保存済みの設定（テンプレートの確認ダイアログ判定に使う）
      *
      * @return array<string, mixed>
      */
-    protected function createViewParameters(FormInterface $form, bool $hasClientSecret, string $savedClientId): array
+    protected function createViewParameters(FormInterface $form, Config $saved): array
     {
         return [
             'form' => $form->createView(),
-            'has_client_secret' => $hasClientSecret,
+            'has_client_secret' => (string) $saved->getClientSecret() !== '',
+            'has_front_client_secret' => (string) $saved->getFrontClientSecret() !== '',
             'signup_url' => $this->signupUrl,
             'mypage_url' => $this->mypageUrl,
-            'saved_client_id' => $savedClientId,
+            'saved_client_id' => (string) $saved->getClientId(),
+            'saved_front_subject_client_id' => (string) $saved->getFrontSubjectClientId(),
+            // 確認メールが無効だと、会員のメールアドレスが本人のものか分からず、
+            // パスキーだけの新規会員登録を使えない。設定は変えず、案内だけを出す。
+            'customer_activate_enabled' => $this->baseInfoRepository->get()->isOptionCustomerActivate(),
             // パスワード認証の無効化は環境変数でしか切り替えられない（管理画面から
             // 変えられると乗っ取り後に戻されてしまうため）。設定画面では現在の状態と
             // 切り替え方だけを表示する。

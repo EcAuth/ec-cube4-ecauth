@@ -149,6 +149,7 @@ ec-cube4-ecauth/
 │   └── PasskeyAuthController.php    # パスキー認証/登録 API 中継
 ├── Entity/
 │   ├── Config.php                   # plg_ecauth_login43_config
+│   ├── CustomerTrait.php            # dtb_customer に ecauth_subject / ecauth_verified_email_hash 追加
 │   └── MemberTrait.php              # dtb_member に ecauth_subject 追加
 ├── Form/Type/Admin/
 │   └── ConfigType.php
@@ -169,7 +170,7 @@ ec-cube4-ecauth/
 │   │   ├── passkey_list.twig
 │   │   └── login_passkey.twig
 │   └── assets/js/
-│       └── ecauth-auth.umd.js       # @ecauth/auth-js ビルド成果物（gitignore）
+│       └── ecauth-auth.umd.js       # @ecauth/auth-js のビルド済みファイル（コミットする。後述）
 ├── Tests/specs/                     # Playwright E2E テスト
 ├── Dockerfile
 ├── docker-compose.yml
@@ -260,12 +261,39 @@ Organization をまたいでグローバル一意なので、**テスト用テ�
 `confirm()` を挟むが、**確認はあくまで UI 上の保険**で、クリアの判断はサーバー側の
 新旧比較が行う（`curl` 等 JS を経由しない送信でも整合する）。
 
-`dtb_customer` 側は触らない。あちらは B2C の `sub` で、発番するのはプラグインではなく
-EcAuth 側であり、テナントが変われば別の値が降ってきて衝突しないため。
+会員（`dtb_customer.ecauth_subject`）は管理者用の `client_id` では消さない。お客様用の Client に
+属する値なので、**お客様用 Client ID が別のものに変わったとき**に `CustomerSubjectService::clearAll()`
+が一括 UPDATE で消す。比較の相手は `front_client_id` ではなく `front_subject_client_id`
+（紐付けを発行した Client ID）。一時的に空にして同じ ID で戻しても、会員のパスキーを失わないため。
 
 判定条件（初回登録・同値・空白差ではクリアしない等）は EC-CUBE 非依存の
 `Service/TenantChangePolicy` に切り出してある。`phpunit.xml.dist` は EC-CUBE のカーネルを
 起動しないため、コントローラやサービスに直接書くとユニットテストで固定できない。
+
+### 管理者用とお客様用の Client を取り違えない
+
+管理者用（B2B）とお客様用（B2C）は同じテナントの別の Client で、Base URL は共通。
+
+- API を呼ぶときの Client は `ClientPurpose` で指定する。認可コードの交換と ID トークンの検証は
+  `TokenExchangeService::exchange()` が同じ用途で行うので、片方だけを自前で呼ばない
+- 設定画面は、逆の欄への入力を**保存前に**エラーにする（保存すると管理者の紐付けが消えるため）。
+  判定は `FrontClientPolicy`。組織コードが `-front` で終わるサイトの管理者用 Client ID は形だけでは
+  お客様用と区別できないので、client-resolve の `tenant_name` で確かめる
+- お客様用が管理者用と同じ接続先かは、client-resolve の結果どうしを比べる。staging のように
+  解決できない環境では、警告を出して保存する
+
+### auth-js は同梱したファイルだけを読み込む
+
+CDN は使わない。`Resource/assets/` は、本体の `PluginService::copyAssets()` が導入時と更新時に
+`html/plugin/EcAuthLogin43/assets/` へ配置する。差し替えるときは次の 3 つを一緒に直す
+（食い違いは `Tests/Unit/BundledAuthJsTest.php` が検出する）。
+
+1. `Resource/assets/js/ecauth-auth.umd.js`（auth-js の `dist/` からコピー）
+2. `Resource/auth-js.json`（版、元のコミット、SHA-256）
+3. `services.yaml` の `ecauth_auth_js_version`（読み込む URL に付くキャッシュ対策の値）
+
+npm で公開した版との一致は、リリース時に `deploy.yml` が `.github/scripts/verify-auth-js.sh` で確かめ、
+違えばパッケージを作らない。未公開の auth-js を同梱した PR はそのまま CI を通せる。
 
 ### external_id は `member:{member_id}`、表示名は `user_name`（EcAuthDocs#110）
 
