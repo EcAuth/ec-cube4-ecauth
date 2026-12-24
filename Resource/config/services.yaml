@@ -99,3 +99,31 @@ eccube:
             type: ['ip']
             limit: 10
             interval: '60 minutes'
+        # 会員のパスキー。EcAuth からは全員が店舗のサーバーの IP に見えるので、顧客の IP ごとの
+        # 制限はここで行う。店舗は app/Customize/Resource/config/services.yaml に同じ名前で
+        # 書けば上書きできる（README 参照）。
+        ecauth_customer_passkey_login:
+            route: ecauth_customer_passkey_login_options
+            method: ['POST']
+            type: ['ip']
+            limit: 10
+            interval: '1 minute'
+        ecauth_customer_passkey_reauth:
+            route: ecauth_customer_passkey_reauth_options
+            method: ['POST']
+            type: ['customer']
+            limit: 10
+            interval: '1 minute'
+        # ログイン中の端末を触った人に、パスワードを総当たりさせない。
+        ecauth_customer_passkey_verify_password:
+            route: ecauth_customer_passkey_verify_password
+            method: ['POST']
+            type: ['customer']
+            limit: 10
+            interval: '30 minutes'
+        ecauth_customer_passkey_register:
+            route: ecauth_customer_passkey_register_options
+            method: ['POST']
+            type: ['customer']
+            limit: 10
+            interval: '1 minute'

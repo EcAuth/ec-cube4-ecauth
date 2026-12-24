@@ -132,9 +132,7 @@ class PasskeyAuthService
      *
      * @param string $code 認可コード
      * @param string $state stateパラメータ
-     * @param SessionInterface $session
      * @param string $redirectUri コールバックURL
-     *
      * @return Member|null 認証されたMember、失敗時はnull
      */
     public function handleCallback(string $code, string $state, SessionInterface $session, string $redirectUri): ?Member
@@ -327,8 +325,6 @@ class PasskeyAuthService
 
     /**
      * Config の rp_id またはリクエストホスト名を返す。
-     *
-     * @param Request $request
      */
     public function getRpId(Request $request): string
     {
