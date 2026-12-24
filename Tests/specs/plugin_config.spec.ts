@@ -417,6 +417,8 @@ test.describe.serial('お客様用の接続設定', () => {
   });
 
   test('Client Secret が空なら保存できない', async ({ page }) => {
+    // 同じ DB で 2 回目以降に実行すると、前回の Client ID との違いで確認が出る
+    captureDialogs(page, 'accept');
     await page.fill(FRONT_ID, FRONT_A);
     await save(page);
 
@@ -425,6 +427,7 @@ test.describe.serial('お客様用の接続設定', () => {
   });
 
   test('保存できる（接続先を確認できなければ警告する）', async ({ page }) => {
+    captureDialogs(page, 'accept');
     await page.fill(FRONT_ID, FRONT_A);
     await page.fill(FRONT_SECRET, 'secret-a');
     await save(page);
@@ -460,6 +463,22 @@ test.describe.serial('お客様用の接続設定', () => {
     await page.fill(FRONT_ID, '');
     await save(page);
     await expect(page.locator('.alert-success')).toBeVisible();
+  });
+
+  // 組織コードが -front で終わるサイトの管理者用は、形だけではお客様用と区別できない。
+  // EcAuth に問い合わせても分からないときは、URL を自分で指定した場合に限って保存できる。
+  test('用途を確認できない管理者用 Client ID は、URL を指定すれば警告つきで保存できる', async ({ page }) => {
+    captureDialogs(page, 'accept');
+    await page.fill(ADMIN_ID, FRONT_A);
+    await page.fill('input[name="config[client_secret]"]', 'secret');
+    await page.click(ADVANCED_TOGGLE);
+    await expect(page.locator(ADVANCED_PANEL)).toHaveClass(/show/);
+    await page.fill('input[name="config[ecauth_base_url]"]', 'https://e2e-shop-front.ec-auth.io');
+    await save(page);
+
+    await expect(page.locator('.alert-success')).toBeVisible({ timeout: 60000 });
+    await expect(page.locator(FLASH_WARNING, { hasText: '管理者用のものか確認できませんでした' })).toBeVisible();
+    await expect(page.locator(ADMIN_ID)).toHaveValue(FRONT_A);
   });
 });
 

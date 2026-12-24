@@ -30,6 +30,7 @@ ecauth_login43.admin.config.tenant_changed.base_url_reused: 新しい Client ID 
 ecauth_login43.admin.config.base_url.not_allowed: EcAuth URL が許可されていないホストを指しています。https で始まる正しい EcAuth の URL を指定してください。開発・ステージング環境のホストを使う場合は、環境変数 ECAUTH_ALLOWED_HOSTS に追加してください。
 ecauth_login43.admin.config.purpose.front_in_admin: これはお客様用の Client ID です。管理者用の Client ID を入力してください。
 ecauth_login43.admin.config.purpose.admin_in_front: これは管理者用の Client ID です。お客様用の Client ID を入力してください。
+ecauth_login43.admin.config.purpose.unverified: 管理者用 Client ID が管理者用のものか確認できませんでした。お客様用の Client ID を入力していないか確認してください。
 ecauth_login43.admin.config.front.header: お客様用の接続設定
 ecauth_login43.admin.config.front.description: ショップの会員がパスキーでログインできるようにする設定です。EcAuth のマイページで、お客様用の Client ID と Client Secret を確認して入力してください。使わない場合は空のままで構いません。
 ecauth_login43.admin.config.front.client_id: お客様用 Client ID

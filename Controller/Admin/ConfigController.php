@@ -2,6 +2,7 @@
 
 namespace Plugin\EcAuthLogin43\Controller\Admin;
 
+use Doctrine\DBAL\LockMode;
 use Eccube\Controller\AbstractController;
 use Eccube\Repository\BaseInfoRepository;
 use Plugin\EcAuthLogin43\Entity\Config;
@@ -139,6 +140,13 @@ class ConfigController extends AbstractController
     public function index(Request $request)
     {
         $Config = $this->configRepository->get();
+        if ($Config !== null && $request->isMethod('POST') && $this->entityManager->getConnection()->isTransactionActive()) {
+            // 同時に保存されると、それぞれは検証を通っても、管理者用とお客様用が別のショップの
+            // 組み合わせで残り得る。行をロックして最新の値を読み直し、保存を 1 件ずつにする。
+            // ロックは本体の TransactionListener がリクエストの終わりに確定するまで続く。
+            $this->entityManager->lock($Config, LockMode::PESSIMISTIC_WRITE);
+            $this->entityManager->refresh($Config);
+        }
         // フォームは configRepository が返した「管理対象エンティティ」に直接バインドされる。
         // handleRequest() を通した時点で $Config の値は入力値で上書きされてしまうため、
         // 新旧比較に使う値はここで退避しておく必要がある（#52）。
@@ -159,7 +167,8 @@ class ConfigController extends AbstractController
                 $Config->getClientId(),
             );
 
-            if (!$this->validateClientPurposes($form, $Config, $saved)) {
+            $purposeUnverified = false;
+            if (!$this->validateClientPurposes($form, $Config, $saved, $purposeUnverified)) {
                 return $this->createViewParameters($form, $saved);
             }
 
@@ -267,6 +276,9 @@ class ConfigController extends AbstractController
                     'admin',
                 );
             }
+            if ($purposeUnverified) {
+                $this->addWarning('ecauth_login43.admin.config.purpose.unverified', 'admin');
+            }
             if ($frontTenant === FrontClientPolicy::TENANT_UNVERIFIED) {
                 $this->addWarning('ecauth_login43.admin.config.front.tenant_unverified', 'admin');
             }
@@ -282,8 +294,10 @@ class ConfigController extends AbstractController
      *
      * 管理者用を変えて保存すると全管理者のパスキーの紐付けを消すので、保存後の警告では
      * 間に合わない。ここでエラーにして保存を止める。保存済みの値のままなら確かめない。
+     *
+     * @param bool $unverified 管理者用の欄の値を、用途を確かめられないまま通したら true になる
      */
-    private function validateClientPurposes(FormInterface $form, Config $Config, Config $saved): bool
+    private function validateClientPurposes(FormInterface $form, Config $Config, Config $saved, bool &$unverified): bool
     {
         $clientId = trim((string) $Config->getClientId());
         $frontClientId = trim((string) $Config->getFrontClientId());
@@ -291,8 +305,15 @@ class ConfigController extends AbstractController
 
         if ($clientId !== trim((string) $saved->getClientId())
             && $this->detectPurpose($clientId) === ClientPurpose::FRONT) {
-            $this->addFormError($form, 'client_id', 'ecauth_login43.admin.config.purpose.front_in_admin');
-            $valid = false;
+            // 組織コードが -front で終わるサイトの管理者用は、解決できない環境では見分けられない。
+            // URL を自分で指定した場合だけ通す。事前入力のままの URL を許すと、通信に失敗した
+            // ときに逆の Client ID がそのまま保存され、管理者の紐付けが消える。
+            if (!$this->resolveClient($clientId)['success'] && $this->isBaseUrlSpecified($Config, $saved)) {
+                $unverified = true;
+            } else {
+                $this->addFormError($form, 'client_id', 'ecauth_login43.admin.config.purpose.front_in_admin');
+                $valid = false;
+            }
         }
 
         if ($frontClientId !== ''
@@ -304,6 +325,20 @@ class ConfigController extends AbstractController
         }
 
         return $valid;
+    }
+
+    /**
+     * 管理者が EcAuth URL を自分で指定したか（空でも、事前入力のままでもないか）。
+     */
+    private function isBaseUrlSpecified(Config $Config, Config $saved): bool
+    {
+        $input = trim((string) $Config->getEcauthBaseUrl());
+
+        return $input !== '' && !$this->tenantChangePolicy->shouldDiscardBaseUrlInput(
+            $this->tenantChangePolicy->hasClientIdChanged($saved->getClientId(), $Config->getClientId()),
+            $input,
+            $saved->getEcauthBaseUrl(),
+        );
     }
 
     private function detectPurpose(string $clientId): ?string
