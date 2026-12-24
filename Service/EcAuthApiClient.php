@@ -2,7 +2,6 @@
 
 namespace Plugin\EcAuthLogin43\Service;
 
-use Plugin\EcAuthLogin43\Repository\ConfigRepository;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -13,9 +12,9 @@ use Psr\Log\LoggerInterface;
 class EcAuthApiClient
 {
     /**
-     * @var ConfigRepository
+     * @var ConnectionSettingsInterface
      */
-    private $configRepository;
+    private $settings;
 
     /**
      * @var ClientInterface
@@ -43,14 +42,14 @@ class EcAuthApiClient
     private $logger;
 
     public function __construct(
-        ConfigRepository $configRepository,
+        ConnectionSettingsInterface $settings,
         ClientInterface $httpClient,
         RequestFactoryInterface $requestFactory,
         StreamFactoryInterface $streamFactory,
         BaseUrlValidator $baseUrlValidator,
         LoggerInterface $logger
     ) {
-        $this->configRepository = $configRepository;
+        $this->settings = $settings;
         $this->httpClient = $httpClient;
         $this->requestFactory = $requestFactory;
         $this->streamFactory = $streamFactory;
@@ -171,15 +170,16 @@ class EcAuthApiClient
      *
      * @param string|null $codeVerifier PKCE (RFC 7636) の code_verifier。authenticate/verify で
      *                                  code_challenge を送った場合は必須
+     * @param string $purpose 認可コードを発行した Client の用途（ClientPurpose の定数）
      */
-    public function exchangeToken(string $code, string $redirectUri, ?string $codeVerifier = null): array
+    public function exchangeToken(string $code, string $redirectUri, ?string $codeVerifier = null, string $purpose = ClientPurpose::ADMIN): array
     {
         $params = [
             'grant_type' => 'authorization_code',
             'code' => $code,
             'redirect_uri' => $redirectUri,
-            'client_id' => $this->getClientId(),
-            'client_secret' => $this->getClientSecret(),
+            'client_id' => $this->settings->getClientId($purpose),
+            'client_secret' => $this->settings->getClientSecret($purpose),
         ];
         if ($codeVerifier !== null) {
             $params['code_verifier'] = $codeVerifier;
@@ -188,18 +188,141 @@ class EcAuthApiClient
         return $this->postForm('/v1/token', $params);
     }
 
+    /**
+     * 会員のパスキーの登録オプションを取得する。
+     *
+     * @param string $customerId EC-CUBE の会員 ID
+     * @param bool $emailVerified 会員が確認メールのリンクを開いて、このメールアドレスを確認済みのときだけ
+     *                            true。true にすると EcAuth が同じメールアドレスの確認済みユーザーに統合する
+     */
+    public function customerRegisterOptions(string $rpId, string $customerId, string $email, bool $emailVerified, ?string $displayName = null): array
+    {
+        $body = [
+            'rp_id' => $rpId,
+            'customer_id' => $customerId,
+            'email' => $email,
+            'email_verified' => $emailVerified,
+        ];
+        if ($displayName !== null) {
+            $body['display_name'] = $displayName;
+        }
+
+        return $this->postAsFront('/v1/b2c/passkey/register/options', $body, true);
+    }
+
+    /**
+     * 会員のパスキーの登録を完了する。成功時の data.subject を dtb_customer.ecauth_subject に保存する。
+     *
+     * @param array $response WebAuthn attestation response
+     */
+    public function customerRegisterVerify(string $sessionId, array $response, ?string $deviceName = null): array
+    {
+        $body = [
+            'session_id' => $sessionId,
+            'response' => $response,
+        ];
+        if ($deviceName !== null) {
+            $body['device_name'] = $deviceName;
+        }
+
+        return $this->postAsFront('/v1/b2c/passkey/register/verify', $body, true);
+    }
+
+    /**
+     * 会員のパスキー認証のオプションを取得する。
+     */
+    public function customerAuthenticateOptions(string $rpId): array
+    {
+        return $this->postAsFront('/v1/b2c/passkey/authenticate/options', ['rp_id' => $rpId], false);
+    }
+
+    /**
+     * 会員のパスキー認証を検証する。
+     *
+     * @param array $response WebAuthn assertion response
+     * @param string $codeChallenge PKCE (RFC 7636) の code_challenge
+     */
+    public function customerAuthenticateVerify(string $sessionId, string $redirectUri, string $state, array $response, string $codeChallenge): array
+    {
+        return $this->postAsFront('/v1/b2c/passkey/authenticate/verify', [
+            'session_id' => $sessionId,
+            'redirect_uri' => $redirectUri,
+            'state' => $state,
+            'code_challenge' => $codeChallenge,
+            'code_challenge_method' => 'S256',
+            'response' => $response,
+        ], false);
+    }
+
+    /**
+     * 会員の登録済みパスキーの一覧を取得する。
+     */
+    public function customerListPasskeys(string $customerId): array
+    {
+        return $this->postAsFront('/v1/b2c/passkey/list', ['customer_id' => $customerId], true);
+    }
+
+    /**
+     * 会員のパスキーを削除する。
+     */
+    public function customerDeletePasskey(string $customerId, string $credentialId): array
+    {
+        return $this->postAsFront('/v1/b2c/passkey/delete', [
+            'customer_id' => $customerId,
+            'credential_id' => $credentialId,
+        ], true);
+    }
+
+    /**
+     * 会員のメールアドレスの変更を EcAuth に反映する。変更後は未確認として扱われる。
+     */
+    public function customerChangeEmail(string $customerId, string $email): array
+    {
+        return $this->postAsFront('/v1/b2c/users/email', [
+            'customer_id' => $customerId,
+            'email' => $email,
+        ], true);
+    }
+
+    /**
+     * 退会した会員のデータを EcAuth から消す。何度呼んでも成功する。
+     */
+    public function customerDelete(string $customerId): array
+    {
+        return $this->postAsFront('/v1/b2c/users/delete', ['customer_id' => $customerId], true);
+    }
+
+    /**
+     * お客様用の Client で POST リクエストを送信する。
+     */
+    private function postAsFront(string $path, array $body, bool $withSecret): array
+    {
+        $clientId = $this->settings->getClientId(ClientPurpose::FRONT);
+        if ($clientId === '') {
+            $this->logger->error('EcAuth front client is not configured', ['path' => $path]);
+
+            return [
+                'status' => 500,
+                'data' => ['error' => 'front_client_not_configured'],
+            ];
+        }
+
+        $body['client_id'] = $clientId;
+        if ($withSecret) {
+            $body['client_secret'] = $this->settings->getClientSecret(ClientPurpose::FRONT);
+        }
+
+        return $this->request('POST', $path, $body);
+    }
+
     private function getClientId(): string
     {
-        $Config = $this->configRepository->get();
-
-        return $Config ? $Config->getClientId() ?? '' : '';
+        return $this->settings->getClientId(ClientPurpose::ADMIN);
     }
 
     private function getClientSecret(): string
     {
-        $Config = $this->configRepository->get();
-
-        return $Config ? $Config->getClientSecret() ?? '' : '';
+        return $this->settings->getClientSecret(ClientPurpose::ADMIN);
     }
 
     /**
@@ -212,15 +335,10 @@ class EcAuthApiClient
      */
     private function getBaseUrl(): string
     {
-        $Config = $this->configRepository->get();
-        if ($Config === null) {
-            return '';
-        }
-
         // 未設定（プラグイン導入直後）と「設定されているが許可されていない」は
         // 運用上まったく別の事象なので、前者をここで警告にしない。
         // 未設定の場合は呼び出し側が "not configured" を記録する。
-        $configured = trim((string) ($Config->getEcauthBaseUrl() ?? ''));
+        $configured = trim($this->settings->getBaseUrl());
         if ($configured === '') {
             return '';
         }

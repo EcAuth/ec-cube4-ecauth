@@ -1,5 +1,8 @@
 parameters:
-    ecauth_auth_js_version: 'latest'
+    # 同梱した auth-js の「版-SHA-256 の先頭 12 桁」。読み込む URL に付け、ファイルを
+    # 差し替えたあとに古いものがブラウザのキャッシュから使われないようにする。
+    # 差し替えるときは Resource/auth-js.json と一緒に直す（BundledAuthJsTest が食い違いを検出する）。
+    ecauth_auth_js_version: '0.2.0-150cfe799f4c'
     # Client Resolve API の Discovery URL デフォルト値。
     # 環境変数 ECAUTH_CLIENT_RESOLVE_URL が設定されていればそちらが優先される。
     ecauth_default_discovery_url: 'https://api.ec-auth.io'
@@ -58,6 +61,10 @@ services:
         autoconfigure: true
         arguments:
             $firewallMap: '@security.firewall.map'
+
+    # 接続設定の読み取り元。
+    Plugin\EcAuthLogin43\Service\ConnectionSettingsInterface:
+        alias: Plugin\EcAuthLogin43\Service\ConfigConnectionSettings
 
     # JWKS プロバイダ。キャッシュは EC-CUBE 本体の cache.app (PSR-6) を使う。
     Plugin\EcAuthLogin43\Service\JwksProviderInterface:

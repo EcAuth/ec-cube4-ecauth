@@ -33,7 +33,7 @@ bin/console eccube:plugin:enable --code=EcAuthLogin43
 ## 設定
 
 1. 管理画面 > 設定 > EcAuth 設定 を開く
-2. EcAuth Base URL、Client ID、Client Secret を入力して保存
+2. 管理者用の Client ID と Client Secret を入力して保存
 
 ## 管理画面のパスワード認証を無効化する
 

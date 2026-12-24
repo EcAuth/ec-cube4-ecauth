@@ -30,24 +30,14 @@ class PasskeyAuthService
     private $configRepository;
 
     /**
-     * @var EcAuthApiClient
-     */
-    private $apiClient;
-
-    /**
      * @var UserPasswordHasherInterface
      */
     private $passwordHasher;
 
     /**
-     * @var IdTokenVerifier
+     * @var TokenExchangeService
      */
-    private $idTokenVerifier;
-
-    /**
-     * @var BaseUrlValidator
-     */
-    private $baseUrlValidator;
+    private $tokenExchangeService;
 
     /**
      * @var LoggerInterface
@@ -58,19 +48,15 @@ class PasskeyAuthService
         EntityManagerInterface $entityManager,
         MemberRepository $memberRepository,
         ConfigRepository $configRepository,
-        EcAuthApiClient $apiClient,
         UserPasswordHasherInterface $passwordHasher,
-        IdTokenVerifier $idTokenVerifier,
-        BaseUrlValidator $baseUrlValidator,
+        TokenExchangeService $tokenExchangeService,
         LoggerInterface $logger
     ) {
         $this->entityManager = $entityManager;
         $this->memberRepository = $memberRepository;
         $this->configRepository = $configRepository;
-        $this->apiClient = $apiClient;
         $this->passwordHasher = $passwordHasher;
-        $this->idTokenVerifier = $idTokenVerifier;
-        $this->baseUrlValidator = $baseUrlValidator;
+        $this->tokenExchangeService = $tokenExchangeService;
         $this->logger = $logger;
     }
 
@@ -110,9 +96,8 @@ class PasskeyAuthService
      * なる（#52）。クリアすれば次回登録時に新しい UUID が発番され、正常に登録できる。
      * テナントを移す以上、旧 subject に紐づくパスキーはどのみち使えないため実害はない。
      *
-     * 対象は dtb_member（B2B パスキー）のみ。dtb_customer 側の sub を発番するのは
-     * プラグインではなく EcAuth であり、テナントが変われば別の値が降ってきて
-     * 衝突しないため触らない。
+     * 対象は dtb_member（B2B パスキー）のみ。会員の紐付けはお客様用の Client に属し、
+     * CustomerSubjectService::clearAll() が別に扱う。
      *
      * bulk UPDATE (DQL) ではなくエンティティを load して null を代入するのは、
      * EC-CUBE 本体の SaveEventSubscriber::preUpdate() による update_date の自動更新が
@@ -179,47 +164,11 @@ class PasskeyAuthService
             $this->logger->warning('EcAuth callback missing code_verifier in session');
         }
 
-        // トークン交換
-        // レスポンス本文には access_token / id_token / refresh_token 等が含まれ得る。
-        // 失敗時でも provider 実装によっては部分的な値が混入する可能性があるため、
-        // ここでは body 全体ではなく OAuth 標準のエラーフィールド + キー一覧のみ出す。
-        // 完全な redact 済みレスポンスは EcAuthApiClient::sendAndDecode 側で別途記録される。
-        $tokenResult = $this->apiClient->exchangeToken($code, $redirectUri, $codeVerifier);
-        if ($tokenResult['status'] !== 200) {
-            $response = $tokenResult['data'] ?? null;
-            $this->logger->error('EcAuth token exchange failed', [
-                'status' => $tokenResult['status'],
-                'redirect_uri' => $redirectUri,
-                'response_error' => is_array($response) && isset($response['error']) && is_scalar($response['error'])
-                    ? (string) $response['error']
-                    : null,
-                'response_error_description' => is_array($response) && isset($response['error_description']) && is_scalar($response['error_description'])
-                    ? (string) $response['error_description']
-                    : null,
-                'response_keys' => is_array($response) ? array_keys($response) : null,
-            ]);
-
+        $tokens = $this->tokenExchangeService->exchange(ClientPurpose::ADMIN, $code, $redirectUri, $codeVerifier);
+        if ($tokens === null) {
             return null;
         }
-
-        $tokenData = $tokenResult['data'];
-
-        // ID Token から sub クレームを取得
-        $idToken = $tokenData['id_token'] ?? null;
-        if ($idToken === null) {
-            $this->logger->error('EcAuth token response missing id_token', [
-                'response_keys' => is_array($tokenData) ? array_keys($tokenData) : null,
-            ]);
-
-            return null;
-        }
-
-        $b2bSubject = $this->verifyIdTokenAndExtractSub($idToken);
-        if ($b2bSubject === null) {
-            $this->logger->error('ID token verification failed');
-
-            return null;
-        }
+        $b2bSubject = $tokens['sub'];
 
         // ecauth_subject で Member を検索
         // MemberTrait の UNIQUE 制約で通常 1 件に限定されるが、
@@ -247,9 +196,8 @@ class PasskeyAuthService
         $Member = $members[0];
 
         // Access Token をセッションに保存
-        $accessToken = $tokenData['access_token'] ?? null;
-        if ($accessToken !== null) {
-            $session->set('ecauth_access_token', $accessToken);
+        if ($tokens['access_token'] !== null) {
+            $session->set('ecauth_access_token', $tokens['access_token']);
         }
 
         // 管理者セッション確立（セッション固定化攻撃対策）
@@ -392,47 +340,6 @@ class PasskeyAuthService
         }
 
         return $request->getHost();
-    }
-
-    /**
-     * ID Token (JWT) を検証し、sub クレームを取得する。
-     *
-     * sub はこの後 Member の引き当てと管理者セッション確立に直結するため、
-     * 署名・iss・aud・exp をすべて検証してからでなければ採用してはいけない
-     * （EcAuthDocs #101）。Base URL は JWKS の取得先と iss の期待値の両方に
-     * なるので、許可リストを通ったものだけを信頼の起点にする。
-     */
-    private function verifyIdTokenAndExtractSub(string $idToken): ?string
-    {
-        $Config = $this->configRepository->get();
-        if ($Config === null) {
-            $this->logger->error('EcAuth config is not available');
-
-            return null;
-        }
-
-        $configured = trim((string) ($Config->getEcauthBaseUrl() ?? ''));
-        if ($configured === '') {
-            $this->logger->error('EcAuth Base URL is not configured; refusing to verify ID token');
-
-            return null;
-        }
-
-        $baseUrl = $this->baseUrlValidator->normalize($configured);
-        if ($baseUrl === null) {
-            $this->logger->error('EcAuth Base URL is not allowed; refusing to verify ID token');
-
-            return null;
-        }
-
-        $clientId = (string) ($Config->getClientId() ?? '');
-
-        $payload = $this->idTokenVerifier->verify($idToken, $baseUrl, $clientId);
-        if ($payload === null) {
-            return null;
-        }
-
-        return (string) $payload['sub'];
     }
 
     private function generateUuidV4(): string

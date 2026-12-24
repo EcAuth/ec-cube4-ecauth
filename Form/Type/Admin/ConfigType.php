@@ -8,6 +8,7 @@ use Symfony\Component\Form\Extension\Core\Type\PasswordType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Url;
 
@@ -33,6 +34,19 @@ class ConfigType extends AbstractType
             ])
             ->add('rp_id', TextType::class, [
                 'required' => false,
+            ])
+            ->add('front_client_id', TextType::class, [
+                'required' => false,
+                'constraints' => [
+                    new Length(['max' => 255]),
+                ],
+            ])
+            ->add('front_client_secret', PasswordType::class, [
+                'required' => false,
+                'mapped' => false,
+                'constraints' => [
+                    new Length(['max' => 255]),
+                ],
             ]);
     }
 
