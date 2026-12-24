@@ -17,6 +17,9 @@ use Psr\Log\LoggerInterface;
  */
 class CustomerSyncSender
 {
+    /** 応答の後に送るときの、全体の時間の目安。超えたら残りは次の機会に回す */
+    private const TIME_BUDGET_SECONDS = 5;
+
     /**
      * @var EcAuthApiClient 待ち時間を短くしたもの（services.yaml）
      */
@@ -50,9 +53,12 @@ class CustomerSyncSender
     }
 
     /**
-     * 時刻の来たものを古い順に送る。1 件でも失敗したら、残りは次の機会に回す。
+     * 時刻の来たものから順に送る。1 件でも失敗したら、残りは次の機会に回す。
      *
-     * @param bool $ignoreSchedule 送り直しの時刻を待たずに送る
+     * 失敗したものは次の時刻が後ろにずれるので、送れないものが 1 件あっても、次の機会には
+     * 残りが先に送られる。
+     *
+     * @param bool $ignoreSchedule 送り直しの時刻を待たず、時間も限らずに送る（コマンド用）
      *
      * @return array{processed: int, failed: bool} 送り終えた件数（送る必要が無くなったものを含む）と、失敗の有無
      */
@@ -69,14 +75,19 @@ class CustomerSyncSender
             ->from($this->table(CustomerSync::class))
             ->where('front_client_id = :client_id')
             ->setParameter('client_id', $clientId)
-            ->orderBy('id')
+            ->orderBy('next_attempt_at')
+            ->addOrderBy('id')
             ->setMaxResults($limit);
         if (!$ignoreSchedule) {
             $query->andWhere('next_attempt_at <= :now')->setParameter('now', time());
         }
 
         $processed = 0;
+        $startedAt = microtime(true);
         foreach ($query->executeQuery()->fetchAllAssociative() as $row) {
+            if (!$ignoreSchedule && microtime(true) - $startedAt >= self::TIME_BUDGET_SECONDS) {
+                break;
+            }
             if (!$this->claim($connection, $row)) {
                 continue;
             }
