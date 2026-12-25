@@ -3,6 +3,8 @@
 namespace Plugin\EcAuthLogin43\Service;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\ORM\EntityManagerInterface;
 use Eccube\Entity\Customer;
 use Eccube\Entity\Master\CustomerStatus;
@@ -17,8 +19,14 @@ use Psr\Log\LoggerInterface;
  */
 class CustomerSyncSender
 {
-    /** 応答の後に送るときの、全体の時間の目安。超えたら残りは次の機会に回す */
+    /**
+     * 応答の後に送るとき、次の 1 件を始めてよい時間。始めた 1 件は途中で止めないので、全体では
+     * これにロック待ちと通信の打ち切り（services.yaml）を足した時間が上限になる。
+     */
     private const TIME_BUDGET_SECONDS = 5;
+
+    /** 応答の後に送るときの、会員の行のロックを待つ時間 */
+    private const LOCK_WAIT_SECONDS = 2;
 
     /**
      * @var EcAuthApiClient 待ち時間を短くしたもの（services.yaml）
@@ -64,6 +72,7 @@ class CustomerSyncSender
      */
     public function send(int $limit, bool $ignoreSchedule = false): array
     {
+        $this->settings->reload();
         $clientId = $this->settings->getClientId(ClientPurpose::FRONT);
         if ($clientId === '') {
             return ['processed' => 0, 'failed' => false];
@@ -95,11 +104,30 @@ class CustomerSyncSender
             if (!$connection->isTransactionActive()) {
                 $connection->beginTransaction();
             }
-            $succeeded = $this->sendOne($connection, $row);
-            if ($succeeded) {
-                $connection->delete($this->table(CustomerSync::class), ['id' => $row['id']]);
+            try {
+                if (!$ignoreSchedule) {
+                    $this->limitLockWait($connection);
+                }
+                $customer = $this->lockCustomer($connection, $row['customer_id']);
+                // お客様用の Client を変えると会員の紐付けが変わる。ロックを待つ間に変わっていたら、
+                // 前の Client に新しい情報を送らない。行は、元の Client に戻したときのために残す。
+                $this->settings->reload();
+                if ($this->settings->getClientId(ClientPurpose::FRONT) !== $clientId) {
+                    $connection->rollBack();
+                    break;
+                }
+                $succeeded = $this->sendOne($row, $customer);
+                if ($succeeded) {
+                    $connection->delete($this->table(CustomerSync::class), ['id' => $row['id']]);
+                }
+                $this->commit($connection);
+            } catch (\Throwable $e) {
+                // claim() が確定した後に始めたトランザクションなので、他の変更は巻き込まない。
+                if ($connection->isTransactionActive()) {
+                    $connection->rollBack();
+                }
+                throw $e;
             }
-            $this->commit($connection);
             if (!$succeeded) {
                 return ['processed' => $processed, 'failed' => true];
             }
@@ -139,29 +167,52 @@ class CustomerSyncSender
     }
 
     /**
-     * 会員の行をロックしたまま送る。呼び出し側が確定するまで、この会員の変更は待たされる。
+     * 応答の後に送るときは、管理画面などが会員の行を長くロックしていても、待ち続けない。
+     * 超えると例外になり、次の機会に送り直す。
+     */
+    private function limitLockWait(Connection $connection): void
+    {
+        $platform = $connection->getDatabasePlatform();
+        if ($platform instanceof PostgreSQLPlatform) {
+            $connection->executeStatement(sprintf("SET LOCAL lock_timeout = '%ds'", self::LOCK_WAIT_SECONDS));
+        } elseif ($platform instanceof MySQLPlatform) {
+            $connection->executeStatement(sprintf('SET SESSION innodb_lock_wait_timeout = %d', self::LOCK_WAIT_SECONDS));
+        }
+    }
+
+    /**
+     * 会員の行をロックして読む。呼び出し側が確定するまで、この会員の変更は待たされる。
      *
      * ロックしないと、状態を読んでから送り終えるまでの間に退会が取り消されて有効な会員の
      * パスキーを消したり、続けて変えたメールアドレスが古いほうで上書きされたりする。
      * 待たせる時間は、通信の打ち切り（services.yaml）までに収まる。
      *
-     * @param array<string, mixed> $row
+     * @param mixed $customerId
+     *
+     * @return array<string, mixed>|null 削除されていれば null
      */
-    private function sendOne(Connection $connection, array $row): bool
+    private function lockCustomer(Connection $connection, $customerId): ?array
     {
         $sql = $connection->createQueryBuilder()
-            ->select('email', 'customer_status_id', 'ecauth_subject')
+            ->select('email', 'customer_status_id')
             ->from($this->table(Customer::class))
             ->where('id = :id')
             ->getSQL();
-        $customer = $connection->fetchAssociative(
-            $sql.' '.$connection->getDatabasePlatform()->getForUpdateSQL(),
-            ['id' => $row['customer_id']],
-        );
 
-        $active = $customer !== false && (int) $customer['customer_status_id'] !== CustomerStatus::WITHDRAWING;
-        $linked = $customer !== false && (string) $customer['ecauth_subject'] !== '';
-        if (!CustomerSyncPolicy::shouldSend($row['action'], $active, $linked)) {
+        return $connection->fetchAssociative(
+            $sql.' '.$connection->getDatabasePlatform()->getForUpdateSQL(),
+            ['id' => $customerId],
+        ) ?: null;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<string, mixed>|null $customer
+     */
+    private function sendOne(array $row, ?array $customer): bool
+    {
+        $active = $customer !== null && (int) $customer['customer_status_id'] !== CustomerStatus::WITHDRAWING;
+        if (!CustomerSyncPolicy::shouldSend($row['action'], $active)) {
             return true;
         }
 

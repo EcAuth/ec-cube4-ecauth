@@ -18,17 +18,20 @@ class CustomerSyncPolicy
     /**
      * 記録してから送るまでに会員の状態が変わることがあるので、送る直前に確かめる。
      *
+     * 会員に ecauth_subject があるかは見ない。お客様用の Client を別のものに変えて戻すと、
+     * EcAuth には残っていても、会員がマイページを開くまで空になっているため。EcAuth は、
+     * 知らない会員の変更には何もしない。
+     *
      * @param bool $active 会員が残っていて、退会していない
-     * @param bool $linked 会員に ecauth_subject がある
      */
-    public static function shouldSend(string $action, bool $active, bool $linked): bool
+    public static function shouldSend(string $action, bool $active): bool
     {
         if ($action === self::ACTION_DELETE) {
             // 退会を取り消された会員のパスキーを消さない
             return !$active;
         }
 
-        return $action === self::ACTION_EMAIL && $active && $linked;
+        return $action === self::ACTION_EMAIL && $active;
     }
 
     /**
