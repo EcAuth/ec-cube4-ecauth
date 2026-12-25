@@ -155,6 +155,23 @@ ecauth_login43.front.mypage.create.conflict: 登録の途中で会員情報が�
 ecauth_login43.front.mypage.create.reauth_required: ご本人の確認の有効期限が切れました。もう一度確認してください。
 ecauth_login43.front.mypage.create.error: パスキーを追加できませんでした。時間をおいてお試しください。
 
+# 店舗: 会員登録
+ecauth_login43.front.entry.label: パスキー
+ecauth_login43.front.entry.checkbox: パスワードを決めずに、パスキーで登録する
+ecauth_login43.front.entry.hint: 指紋・顔認証や端末の画面ロックでログインします。お送りする確認メールのリンクを開いた後に、パスキーを作成します。
+ecauth_login43.front.entry.confirm: パスワードを決めずに登録します。確認メールのリンクを開いた後に、パスキーを作成してください。
+ecauth_login43.front.entry.create.title: パスキーの作成
+ecauth_login43.front.entry.create.description: パスキーを作成すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードを決めずに登録した方は、ここで作成してください。
+ecauth_login43.front.entry.create.success: パスキーを作成しました。
+ecauth_login43.front.entry.create.login: ログインへ進む
+ecauth_login43.front.entry.create.mypage: マイページへ進む
+ecauth_login43.front.entry.create.forgot: パスワードを決めずに登録し、パスキーを作成できなかった方は、パスワードの再発行をするとログインできます。
+ecauth_login43.front.entry.create.forgot.link: パスワードを再発行する
+ecauth_login43.front.entry.create.not_supported: このブラウザではパスキーを作成できません。
+ecauth_login43.front.entry.create.payment_required: 現在、新しいパスキーのご利用を受け付けていません。会員登録は完了しています。
+ecauth_login43.front.entry.create.expired: パスキーを作成できる時間が過ぎました。ログインした後に、マイページの「パスキー」から追加できます。
+ecauth_login43.front.entry.create.error: パスキーを作成できませんでした。会員登録は完了しています。
+
 # 店舗: 共通
 ecauth_login43.front.cancelled: 操作を中止しました。もう一度お試しください。
 ecauth_login43.front.too_many_requests: 操作の回数が多すぎます。しばらく待ってからお試しください。

@@ -218,6 +218,17 @@ class CustomerPasskeyService
     }
 
     /**
+     * このセッションでパスキーを作ってよい会員。許可が無いか期限が切れていれば null
+     */
+    public function findGrantedCustomer(SessionInterface $session): ?Customer
+    {
+        $customerId = $this->creationGrant->getCustomerId($session);
+        $Customer = $customerId === null ? null : $this->customerRepository->find($customerId);
+
+        return $Customer instanceof Customer && $this->isRegular($Customer) ? $Customer : null;
+    }
+
+    /**
      * @return array{status: int, body: array<string, mixed>}
      */
     public function beginRegistration(SessionInterface $session, Customer $Customer, string $rpId): array

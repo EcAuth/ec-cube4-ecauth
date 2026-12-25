@@ -146,6 +146,7 @@ ec-cube4-ecauth/
 │   │   ├── ConfigController.php     # プラグイン設定画面
 │   │   └── PasskeyController.php    # パスキー管理画面
 │   ├── Front/
+│   │   ├── CustomerEntryPasskeyController.php # 会員登録の完了画面でのパスキーの作成
 │   │   ├── CustomerPasskeyLoginController.php # 会員のパスキーログイン
 │   │   └── CustomerPasskeyController.php # マイページのパスキー管理
 │   ├── EcAuthCallbackController.php # 認証コールバック（認証不要。管理者と会員で共通）
@@ -153,6 +154,7 @@ ec-cube4-ecauth/
 ├── Command/
 │   └── SyncCustomersCommand.php     # ecauth:customer:sync（未送信の会員の変更を送る）
 ├── EventListener/
+│   ├── CustomerEntryListener.php    # パスワードを決めない会員登録と、メールアドレスの確認の記録
 │   ├── CustomerChangeListener.php   # 会員の退会・削除・メール変更を記録する（onFlush）
 │   └── CustomerSyncListener.php     # 応答の後に EcAuth へ送る（kernel.terminate）
 ├── Entity/
@@ -160,8 +162,9 @@ ec-cube4-ecauth/
 │   ├── Config.php                   # plg_ecauth_login43_config
 │   ├── CustomerTrait.php            # dtb_customer に ecauth_subject / ecauth_verified_email_hash 追加
 │   └── MemberTrait.php              # dtb_member に ecauth_subject 追加
-├── Form/Type/Admin/
-│   └── ConfigType.php
+├── Form/Type/
+│   ├── Admin/ConfigType.php
+│   └── Front/PasskeySignupType.php  # 会員登録画面の「パスワードを決めずに、パスキーで登録する」
 ├── Repository/
 │   └── ConfigRepository.php
 ├── Security/
@@ -176,7 +179,8 @@ ec-cube4-ecauth/
 │   ├── CustomerSyncSender.php       # 会員の変更を EcAuth に送る
 │   ├── EcAuthApiClient.php          # EcAuth API HTTP クライアント
 │   ├── PasskeyAuthService.php       # 管理者のパスキー認証ビジネスロジック
-│   └── PasskeyCreationGrant.php     # 本人確認の後にだけ出す、パスキー作成の許可
+│   ├── PasskeyCreationGrant.php     # 本人確認の後にだけ出す、パスキー作成の許可
+│   └── UnusablePassword.php         # パスワードを決めない会員に入れる、誰も知らない値
 ├── Resource/
 │   ├── config/services.yaml
 │   ├── locale/messages.ja.yaml
@@ -184,7 +188,7 @@ ec-cube4-ecauth/
 │   │   ├── config.twig
 │   │   ├── passkey_list.twig
 │   │   └── login_passkey.twig
-│   ├── template/front/              # ログイン画面のボタン、マイページ
+│   ├── template/front/              # ログイン画面のボタン、マイページ、会員登録
 │   └── assets/js/
 │       └── ecauth-auth.umd.js       # @ecauth/auth-js のビルド済みファイル（コミットする。後述）
 ├── Tests/specs/                     # Playwright E2E テスト
@@ -310,6 +314,20 @@ EcAuth は、確認済みのメールアドレスが同じユーザーを 1 つ�
 別の会員としてログインできるパスキーができてしまう。`CustomerPasskeyService` は、パスキーを作る前に
 `options.user.id`（subject）を見て、別の有効な会員が使っていれば止める。退会した会員が
 使っているときだけ、外して付け替える。
+
+### 会員のメールアドレスを確認済みとするのは、確認リンクを開いたときだけ
+
+`FRONT_ENTRY_ACTIVATE_COMPLETE` は、確認メールが無効の店舗でも `/entry` の送信の中で発火する。
+イベントだけで確認済みとすると、他人のメールアドレスで登録した人が、EcAuth でその人のユーザーに
+統合される。`EventListener/CustomerEntryListener` はルートが `entry_activate` のときだけ記録し、
+パスキーを作る許可を出す。
+
+会員登録のフォーム（`EntryType`）はマイページの会員情報の変更でも使われる。項目はフォームの型を
+拡張せず、`FRONT_ENTRY_INDEX_INITIALIZE` で足す。本体の確認画面は入力値を hidden で持つので、
+サーバーで作ったパスワードは `PasskeySignupType` が表示の前に消し、送信のたびに作り直す。
+
+確認リンクを開いただけでは、4.2.2 以降はログインしない（4.2.0 / 4.2.1 はログインする）。完了画面の
+処理は、ログイン中の会員ではなく、許可に入れた会員 ID を使う。
 
 ### 会員の退会・変更は、保存のときに見つけて、確定した後に送る
 

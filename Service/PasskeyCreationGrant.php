@@ -35,6 +35,17 @@ class PasskeyCreationGrant
     }
 
     /**
+     * 許可した会員の ID。ログインしていない、会員登録の完了画面で使う。
+     */
+    public function getCustomerId(SessionInterface $session, ?int $now = null): ?int
+    {
+        $grant = $session->get(self::SESSION_KEY);
+        $customerId = is_array($grant) ? ($grant['customer_id'] ?? null) : null;
+
+        return is_int($customerId) && $this->isGranted($session, $customerId, $now) ? $customerId : null;
+    }
+
+    /**
      * パスキーを作り終えたら呼ぶ。ダイアログのキャンセルや登録の失敗では呼ばず、
      * 期限内なら本人確認をやり直さずに再試行できるようにする。
      */

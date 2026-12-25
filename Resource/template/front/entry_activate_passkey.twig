@@ -1,0 +1,97 @@
+{# 会員登録の完了画面。ページの末尾に出力し、JavaScript で完了の文の下へ移す。 #}
+<style>
+    [id^="ecauth-entry-passkey"][hidden] { display: none !important; }
+    #ecauth-entry-passkey { max-width: 480px; margin: 0 auto 32px; padding: 0 20px; text-align: center; }
+    #ecauth-entry-passkey h2 { font-size: 18px; }
+    #ecauth-entry-passkey p { margin: 0 0 16px; line-height: 1.6; }
+    #ecauth-entry-passkey .ec-errorMessage { color: #c0392b; }
+    #ecauth-entry-passkey-forgot { font-size: 12px; }
+</style>
+<div id="ecauth-entry-passkey">
+    <div id="ecauth-entry-passkey-create">
+        <h2>{{ 'ecauth_login43.front.entry.create.title'|trans }}</h2>
+        <p>{{ 'ecauth_login43.front.entry.create.description'|trans }}</p>
+        <button type="button" id="ecauth-entry-passkey-button" class="ec-blockBtn--action" style="margin-bottom: 16px;" hidden>{{ 'ecauth_login43.front.mypage.create.submit'|trans }}</button>
+        <p id="ecauth-entry-passkey-message" class="ec-errorMessage" role="alert" hidden></p>
+        <p id="ecauth-entry-passkey-forgot">{{ 'ecauth_login43.front.entry.create.forgot'|trans }}<br><a href="{{ url('forgot') }}">{{ 'ecauth_login43.front.entry.create.forgot.link'|trans }}</a></p>
+    </div>
+    <div id="ecauth-entry-passkey-done" hidden>
+        <p role="status" style="font-weight: bold;">{{ 'ecauth_login43.front.entry.create.success'|trans }}</p>
+        {% if is_granted('ROLE_USER') %}
+            <a class="ec-blockBtn--action" href="{{ url('mypage') }}">{{ 'ecauth_login43.front.entry.create.mypage'|trans }}</a>
+        {% else %}
+            <a class="ec-blockBtn--action" href="{{ url('mypage_login') }}">{{ 'ecauth_login43.front.entry.create.login'|trans }}</a>
+        {% endif %}
+    </div>
+</div>
+<script src="{{ asset('EcAuthLogin43/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_auth_js_version }}"></script>
+<script>
+(function() {
+    var MESSAGES = {
+        not_supported: '{{ 'ecauth_login43.front.entry.create.not_supported'|trans|e('js') }}',
+        cancelled: '{{ 'ecauth_login43.front.cancelled'|trans|e('js') }}',
+        too_many_requests: '{{ 'ecauth_login43.front.too_many_requests'|trans|e('js') }}',
+        payment_required: '{{ 'ecauth_login43.front.entry.create.payment_required'|trans|e('js') }}',
+        already_registered: '{{ 'ecauth_login43.front.mypage.create.already_registered'|trans|e('js') }}',
+        registration_conflict: '{{ 'ecauth_login43.front.mypage.create.conflict'|trans|e('js') }}',
+        grant_expired: '{{ 'ecauth_login43.front.entry.create.expired'|trans|e('js') }}',
+        error: '{{ 'ecauth_login43.front.entry.create.error'|trans|e('js') }}'
+    };
+    var container = document.getElementById('ecauth-entry-passkey');
+    var button = document.getElementById('ecauth-entry-passkey-button');
+    var message = document.getElementById('ecauth-entry-passkey-message');
+
+    var heading = document.querySelector('.ec-registerCompleteRole .ec-off3Grid');
+    if (heading) {
+        heading.parentNode.insertBefore(container, heading.nextSibling);
+    }
+
+    if (location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
+        show(MESSAGES.not_supported);
+
+        return;
+    }
+    button.hidden = false;
+    button.addEventListener('click', function() {
+        button.disabled = true;
+        message.hidden = true;
+        EcAuth.webauthn.register({
+            optionsUrl: '{{ url('ecauth_customer_passkey_entry_options')|e('js') }}',
+            verifyUrl: '{{ url('ecauth_customer_passkey_entry_verify')|e('js') }}',
+            csrfToken: '{{ csrf_token('ecauth_customer_passkey')|e('js') }}'
+        }).then(function() {
+            document.getElementById('ecauth-entry-passkey-create').hidden = true;
+            document.getElementById('ecauth-entry-passkey-done').hidden = false;
+        }).catch(function(error) {
+            button.disabled = false;
+            show(describe(error));
+        });
+    });
+
+    function describe(error) {
+        if (error.name === 'NotAllowedError') {
+            return MESSAGES.cancelled;
+        }
+        if (error.name === 'InvalidStateError') {
+            return MESSAGES.already_registered;
+        }
+        if (error.status === 429) {
+            return MESSAGES.too_many_requests;
+        }
+        if (error.status === 402) {
+            return MESSAGES.payment_required;
+        }
+        if (error.code && Object.prototype.hasOwnProperty.call(MESSAGES, error.code)) {
+            return MESSAGES[error.code];
+        }
+        console.error('Passkey registration failed:', error);
+
+        return MESSAGES.error;
+    }
+
+    function show(text) {
+        message.textContent = text;
+        message.hidden = false;
+    }
+})();
+</script>

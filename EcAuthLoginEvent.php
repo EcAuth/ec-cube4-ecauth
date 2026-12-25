@@ -7,6 +7,7 @@ use Plugin\EcAuthLogin43\Service\AdminPasswordLoginPolicy;
 use Plugin\EcAuthLogin43\Service\CustomerLoginSession;
 use Plugin\EcAuthLogin43\Service\CustomerPasskeyService;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 class EcAuthLoginEvent implements EventSubscriberInterface
 {
@@ -25,14 +26,21 @@ class EcAuthLoginEvent implements EventSubscriberInterface
      */
     private $customerPasskeyService;
 
+    /**
+     * @var RequestStack
+     */
+    private $requestStack;
+
     public function __construct(
         string $ecauth_auth_js_version,
         AdminPasswordLoginPolicy $adminPasswordLoginPolicy,
-        CustomerPasskeyService $customerPasskeyService
+        CustomerPasskeyService $customerPasskeyService,
+        RequestStack $requestStack
     ) {
         $this->authJsVersion = $ecauth_auth_js_version;
         $this->adminPasswordLoginPolicy = $adminPasswordLoginPolicy;
         $this->customerPasskeyService = $customerPasskeyService;
+        $this->requestStack = $requestStack;
     }
 
     /**
@@ -45,6 +53,7 @@ class EcAuthLoginEvent implements EventSubscriberInterface
             'Mypage/login.twig' => 'onMypageLoginTwig',
             'Shopping/login.twig' => 'onShoppingLoginTwig',
             'Mypage/navi.twig' => 'onMypageNaviTwig',
+            'Entry/activate.twig' => 'onEntryActivateTwig',
         ];
     }
 
@@ -92,6 +101,21 @@ class EcAuthLoginEvent implements EventSubscriberInterface
         if ($position !== false) {
             $event->setSource(substr($source, 0, $position).$item.substr($source, $position));
         }
+    }
+
+    /**
+     * 会員登録の完了画面に「パスキーを作成」を足す。確認メールのリンクを開いて本会員に
+     * なったときだけ、作成の許可がある（EventListener/CustomerEntryListener）。
+     */
+    public function onEntryActivateTwig(TemplateEvent $event)
+    {
+        $request = $this->requestStack->getCurrentRequest();
+        if ($request === null || !$this->customerPasskeyService->isAvailable()
+            || $this->customerPasskeyService->findGrantedCustomer($request->getSession()) === null) {
+            return;
+        }
+        $event->setParameter('ecauth_auth_js_version', $this->authJsVersion);
+        $event->addSnippet('@EcAuthLogin43/front/entry_activate_passkey.twig');
     }
 
     /**
