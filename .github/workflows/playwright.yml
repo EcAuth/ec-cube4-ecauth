@@ -23,6 +23,11 @@ jobs:
   e2e:
     name: E2E Tests
     runs-on: ubuntu-latest
+    # staging の同じ管理者を使うので、別の実行と重なると互いのパスキーを消してしまう。
+    # queue を指定しないと待てるのは 1 本だけで、次の実行が来ると待機中のものが取り消される。
+    concurrency:
+      group: e2e-staging
+      queue: max
     steps:
       - uses: actions/checkout@v7
 
