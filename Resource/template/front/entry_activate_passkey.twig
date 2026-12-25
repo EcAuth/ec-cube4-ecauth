@@ -58,7 +58,7 @@
         EcAuth.webauthn.register({
             optionsUrl: '{{ url('ecauth_customer_passkey_entry_options')|e('js') }}',
             verifyUrl: '{{ url('ecauth_customer_passkey_entry_verify')|e('js') }}',
-            csrfToken: '{{ csrf_token('ecauth_customer_passkey')|e('js') }}'
+            csrfToken: '{{ csrf_token(ecauth_entry_csrf_token_id)|e('js') }}'
         }).then(function() {
             document.getElementById('ecauth-entry-passkey-create').hidden = true;
             document.getElementById('ecauth-entry-passkey-done').hidden = false;

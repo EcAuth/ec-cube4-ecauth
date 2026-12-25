@@ -43,12 +43,12 @@ class CustomerEntryPasskeyController extends AbstractController
      */
     public function options(Request $request): JsonResponse
     {
-        if (!$this->isAllowed($request)) {
-            return $this->json(['error' => 'forbidden'], 403);
-        }
-        $Customer = $this->customerPasskeyService->findGrantedCustomer($request->getSession());
+        $Customer = $this->findCustomer($request);
         if (!$Customer instanceof Customer) {
             return $this->json(['error' => 'grant_expired'], 403);
+        }
+        if (!$this->isPageOf($Customer, $request)) {
+            return $this->json(['error' => 'forbidden'], 403);
         }
 
         $result = $this->customerPasskeyService->beginRegistration(
@@ -65,16 +65,16 @@ class CustomerEntryPasskeyController extends AbstractController
      */
     public function verify(Request $request): JsonResponse
     {
-        if (!$this->isAllowed($request)) {
+        $Customer = $this->findCustomer($request);
+        if (!$Customer instanceof Customer) {
+            return $this->json(['error' => 'grant_expired'], 403);
+        }
+        if (!$this->isPageOf($Customer, $request)) {
             return $this->json(['error' => 'forbidden'], 403);
         }
         $response = WebAuthnResponse::fromRequest($request);
         if ($response === null) {
             return $this->json(['error' => 'invalid_request'], 400);
-        }
-        $Customer = $this->customerPasskeyService->findGrantedCustomer($request->getSession());
-        if (!$Customer instanceof Customer) {
-            return $this->json(['error' => 'grant_expired'], 403);
         }
 
         $result = $this->customerPasskeyService->verifyRegistration(
@@ -87,9 +87,24 @@ class CustomerEntryPasskeyController extends AbstractController
         return $this->json($result['body'], $result['status']);
     }
 
-    private function isAllowed(Request $request): bool
+    private function findCustomer(Request $request): ?Customer
     {
         return $this->customerPasskeyService->isAvailable()
-            && $this->isCsrfTokenValid('ecauth_customer_passkey', $request->headers->get('X-CSRF-TOKEN', ''));
+            ? $this->customerPasskeyService->findGrantedCustomer($request->getSession(), $this->getUser())
+            : null;
+    }
+
+    /**
+     * CSRF トークンは会員ごとに変える。同じブラウザで別の会員の確認リンクも開いたときに、
+     * 先に開いた画面から、後の会員のパスキーを作らせない。
+     */
+    private function isPageOf(Customer $Customer, Request $request): bool
+    {
+        return $this->isCsrfTokenValid(self::csrfTokenId($Customer), $request->headers->get('X-CSRF-TOKEN', ''));
+    }
+
+    public static function csrfTokenId(Customer $Customer): string
+    {
+        return 'ecauth_customer_passkey_entry_'.$Customer->getId();
     }
 }

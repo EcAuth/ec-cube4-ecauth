@@ -8,6 +8,7 @@ use Eccube\Entity\Master\CustomerStatus;
 use Eccube\Repository\CustomerRepository;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
  * 会員のパスキー（お客様用の Client）によるログイン・本人確認・登録・一覧・削除。
@@ -219,10 +220,18 @@ class CustomerPasskeyService
 
     /**
      * このセッションでパスキーを作ってよい会員。許可が無いか期限が切れていれば null
+     *
+     * 許可はログインしても残る。同じ端末で後からログインした別の会員に、前の会員の
+     * パスキーを作らせない。
+     *
+     * @param UserInterface|null $User ログイン中の会員。ログインしていなければ null
      */
-    public function findGrantedCustomer(SessionInterface $session): ?Customer
+    public function findGrantedCustomer(SessionInterface $session, ?UserInterface $User): ?Customer
     {
         $customerId = $this->creationGrant->getCustomerId($session);
+        if ($User instanceof Customer && $User->getId() !== $customerId) {
+            return null;
+        }
         $Customer = $customerId === null ? null : $this->customerRepository->find($customerId);
 
         return $Customer instanceof Customer && $this->isRegular($Customer) ? $Customer : null;
@@ -291,8 +300,8 @@ class CustomerPasskeyService
         $credentialId = $result['data']['credential_id'] ?? null;
         if (!is_string($subject) || $subject === '' || !$this->link($Customer, $subject)) {
             // 登録を始めた後に、別の会員が同じ subject に紐付いた。使えないパスキーを残さない。
-            if (is_string($credentialId)) {
-                $this->apiClient->customerDeletePasskey((string) $Customer->getId(), $credentialId);
+            if (!is_string($credentialId) || !$this->deletePasskey($Customer, $credentialId)) {
+                $this->logger->error('Could not delete a passkey that cannot be linked', ['customer_id' => $Customer->getId()]);
             }
 
             return $this->error(409, 'subject_in_use');
