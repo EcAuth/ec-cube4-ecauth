@@ -43,7 +43,8 @@ ecauth_login43.admin.config.front.tenant_unverified: お客様用 Client ID が�
 ecauth_login43.admin.config.front.client_changed.caution: 別の Client ID に変更すると、会員が登録したパスキーは使えなくなり、登録し直しが必要になります。空にすると会員のパスキーは使えなくなりますが、同じ Client ID に戻せばまた使えます。
 ecauth_login43.admin.config.front.client_changed.confirm: お客様用 Client ID を変更しようとしています。会員が登録したパスキーはすべて使えなくなり、登録し直しが必要になります。よろしいですか？
 ecauth_login43.admin.config.front.client_changed.cleared: お客様用 Client ID が変わったため、会員 %count% 人分のパスキーの紐付けを解除しました。
-ecauth_login43.admin.config.front.customer_activate.notice: 会員登録時の確認メールが無効になっています。お客様用のパスキーを使う場合は、有効にすることをおすすめします。無効のままでは、パスキーだけでの新規会員登録を使えません。
+ecauth_login43.admin.config.front.customer_activate.title: '警告: 会員登録時の確認メール（仮会員）が無効です'
+ecauth_login43.admin.config.front.customer_activate.notice: 登録されたメールアドレスが本人のものか確かめられないため、お客様用のパスキーを使う場合は有効にしてください。無効のままでは、パスキーだけでの新規会員登録を使えません。
 ecauth_login43.admin.config.front.customer_activate.link: 店舗設定を開く
 ecauth_login43.admin.config.required: 必須
 ecauth_login43.admin.config.save: 登録

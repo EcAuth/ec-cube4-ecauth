@@ -29,6 +29,14 @@
         <div class="c-contentsArea__cols">
             <div class="c-contentsArea__primaryCol">
                 <div class="c-primaryCol">
+                    {# お客様用の欄は下のほうにあり、そこに置くと見落とすので、画面の一番上に出す。 #}
+                    {% if not customer_activate_enabled %}
+                        <div class="alert alert-warning mb-4" id="ecauth-customer-activate-notice" role="alert">
+                            <p class="fw-bold mb-1"><i class="fa fa-exclamation-triangle me-2"></i>{{ 'ecauth_login43.admin.config.front.customer_activate.title'|trans }}</p>
+                            <p class="mb-2">{{ 'ecauth_login43.admin.config.front.customer_activate.notice'|trans }}</p>
+                            <a href="{{ url('admin_setting_shop') }}">{{ 'ecauth_login43.admin.config.front.customer_activate.link'|trans }}</a>
+                        </div>
+                    {% endif %}
                     <div class="card rounded border-0 mb-4">
                         <div class="card-header"><span>{{ 'ecauth_login43.admin.config.signup.header'|trans }}</span></div>
                         <div class="card-body">
@@ -108,12 +116,6 @@
                                     {{ form_errors(form.front_client_secret) }}
                                 </div>
                             </div>
-                            {% if not customer_activate_enabled %}
-                                <div class="alert alert-warning mt-3 mb-0" id="ecauth-customer-activate-notice">
-                                    <p class="mb-2">{{ 'ecauth_login43.admin.config.front.customer_activate.notice'|trans }}</p>
-                                    <a href="{{ url('admin_setting_shop') }}">{{ 'ecauth_login43.admin.config.front.customer_activate.link'|trans }}</a>
-                                </div>
-                            {% endif %}
                         </div>
                     </div>
 
