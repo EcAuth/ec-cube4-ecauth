@@ -85,6 +85,31 @@ services:
         arguments:
             - { timeout: 30, http_errors: false }
 
+    # 会員の変更を送るときだけ、待ち時間を短くする。応答を返した後に動くが、PHP の動かし方に
+    # よっては、終わるまでブラウザの接続が閉じないため。
+    ecauth_login43.sync_http_client:
+        class: GuzzleHttp\Client
+        arguments:
+            - { timeout: 5, connect_timeout: 3, http_errors: false }
+    ecauth_login43.sync_api_client:
+        class: Plugin\EcAuthLogin43\Service\EcAuthApiClient
+        autowire: true
+        arguments:
+            $httpClient: '@ecauth_login43.sync_http_client'
+    Plugin\EcAuthLogin43\Service\CustomerSyncSender:
+        autowire: true
+        autoconfigure: true
+        arguments:
+            $apiClient: '@ecauth_login43.sync_api_client'
+    Plugin\EcAuthLogin43\EventListener\CustomerSyncListener:
+        autowire: true
+        autoconfigure: true
+        arguments:
+            $cache: '@cache.app'
+    Plugin\EcAuthLogin43\EventListener\CustomerChangeListener:
+        tags:
+            - { name: doctrine.event_listener, event: onFlush }
+
     # PSR-17 Request / Stream ファクトリ (GuzzleHttp\Psr7\HttpFactory が両方を実装)
     Psr\Http\Message\RequestFactoryInterface:
         class: GuzzleHttp\Psr7\HttpFactory

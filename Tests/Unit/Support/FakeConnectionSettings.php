@@ -35,4 +35,8 @@ class FakeConnectionSettings implements ConnectionSettingsInterface
     {
         return $this->clientSecrets[$purpose];
     }
+
+    public function reload(): void
+    {
+    }
 }

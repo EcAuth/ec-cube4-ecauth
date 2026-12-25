@@ -24,4 +24,12 @@ interface ConnectionSettingsInterface
      * @param string $purpose ClientPurpose の定数
      */
     public function getClientSecret(string $purpose): string;
+
+    /**
+     * 保存されている値を読み直す。
+     *
+     * 設定画面のフォームは、読み取り元と同じエンティティに入力値を書き込む。保存を拒否した
+     * 値で通信しないよう、リクエストの最後に動く処理は使う前に呼ぶ。
+     */
+    public function reload(): void;
 }

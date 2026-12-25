@@ -2,6 +2,7 @@
 
 namespace Plugin\EcAuthLogin43\Service;
 
+use Doctrine\ORM\EntityManagerInterface;
 use Plugin\EcAuthLogin43\Repository\ConfigRepository;
 
 /**
@@ -14,9 +15,15 @@ class ConfigConnectionSettings implements ConnectionSettingsInterface
      */
     private $configRepository;
 
-    public function __construct(ConfigRepository $configRepository)
+    /**
+     * @var EntityManagerInterface
+     */
+    private $entityManager;
+
+    public function __construct(ConfigRepository $configRepository, EntityManagerInterface $entityManager)
     {
         $this->configRepository = $configRepository;
+        $this->entityManager = $entityManager;
     }
 
     public function getBaseUrl(): string
@@ -44,6 +51,14 @@ class ConfigConnectionSettings implements ConnectionSettingsInterface
         }
 
         return (string) ($this->isFront($purpose) ? $Config->getFrontClientSecret() : $Config->getClientSecret());
+    }
+
+    public function reload(): void
+    {
+        $Config = $this->configRepository->get();
+        if ($Config) {
+            $this->entityManager->refresh($Config);
+        }
     }
 
     private function isFront(string $purpose): bool

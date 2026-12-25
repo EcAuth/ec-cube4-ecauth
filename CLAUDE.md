@@ -150,7 +150,13 @@ ec-cube4-ecauth/
 │   │   └── CustomerPasskeyController.php # マイページのパスキー管理
 │   ├── EcAuthCallbackController.php # 認証コールバック（認証不要。管理者と会員で共通）
 │   └── PasskeyAuthController.php    # パスキー認証/登録 API 中継
+├── Command/
+│   └── SyncCustomersCommand.php     # ecauth:customer:sync（未送信の会員の変更を送る）
+├── EventListener/
+│   ├── CustomerChangeListener.php   # 会員の退会・削除・メール変更を記録する（onFlush）
+│   └── CustomerSyncListener.php     # 応答の後に EcAuth へ送る（kernel.terminate）
 ├── Entity/
+│   ├── CustomerSync.php             # plg_ecauth_login43_customer_sync（送信予定）
 │   ├── Config.php                   # plg_ecauth_login43_config
 │   ├── CustomerTrait.php            # dtb_customer に ecauth_subject / ecauth_verified_email_hash 追加
 │   └── MemberTrait.php              # dtb_member に ecauth_subject 追加
@@ -166,6 +172,8 @@ ec-cube4-ecauth/
 │   ├── B2BExternalId.php            # register/options に渡す external_id（member:{member_id}）
 │   ├── CustomerLoginSession.php     # 会員のログインの途中経過（セッション）
 │   ├── CustomerPasskeyService.php   # 会員のパスキーのビジネスロジック
+│   ├── CustomerSyncPolicy.php       # 会員の変更を送るかどうかと、送り直す間隔
+│   ├── CustomerSyncSender.php       # 会員の変更を EcAuth に送る
 │   ├── EcAuthApiClient.php          # EcAuth API HTTP クライアント
 │   ├── PasskeyAuthService.php       # 管理者のパスキー認証ビジネスロジック
 │   └── PasskeyCreationGrant.php     # 本人確認の後にだけ出す、パスキー作成の許可
@@ -302,6 +310,18 @@ EcAuth は、確認済みのメールアドレスが同じユーザーを 1 つ�
 別の会員としてログインできるパスキーができてしまう。`CustomerPasskeyService` は、パスキーを作る前に
 `options.user.id`（subject）を見て、別の有効な会員が使っていれば止める。退会した会員が
 使っているときだけ、外して付け替える。
+
+### 会員の退会・変更は、保存のときに見つけて、確定した後に送る
+
+`EventListener/CustomerChangeListener` が Doctrine の `onFlush` で見つけて
+`plg_ecauth_login43_customer_sync` に記録し、`CustomerSyncListener` が `kernel.terminate` で送る。
+優先度は本体の `TransactionListener`（0）より後にする。確定の前に送ると、変更が取り消された
+ときに、有効な会員のパスキーを消してしまう。会員の状態は送る直前にも確かめる
+（`CustomerSyncPolicy`）。確かめてから送り終えるまでは、会員の行をロックして変更を待たせる。
+
+設定画面のフォームは管理対象の `Config` に入力値を書き込むので、保存を拒否しても値が残る。応答の後に
+動く処理は、`ConnectionSettingsInterface::reload()` で読み直してから使う。省くと、拒否した URL に
+Client Secret を送ってしまう。
 
 ### 店舗に画面を足すときは `dtb_page` に登録する
 
