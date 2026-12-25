@@ -19,6 +19,7 @@
         error: '{{ 'ecauth_login43.front.login.error'|trans|e('js') }}',
         cancelled: '{{ 'ecauth_login43.front.login.cancelled'|trans|e('js') }}',
         unknown_credential: '{{ 'ecauth_login43.front.login.unknown_credential'|trans|e('js') }}',
+        b2b_credential: '{{ 'ecauth_login43.front.login.b2b_credential'|trans|e('js') }}',
         too_many_requests: '{{ 'ecauth_login43.front.too_many_requests'|trans|e('js') }}',
         payment_required: '{{ 'ecauth_login43.front.payment_required'|trans|e('js') }}',
         processing: '{{ 'ecauth_login43.front.login.processing'|trans|e('js') }}'
@@ -63,6 +64,8 @@
                 // EcAuth に無いパスキーだけを、端末の候補から外してもらう
                 EcAuth.webauthn.signalUnknownCredential({ rpId: error.rpId, credentialId: error.credentialId });
                 show(MESSAGES.unknown_credential);
+            } else if (error.code === 'b2b_credential') {
+                show(MESSAGES.b2b_credential);
             } else if (error.status === 429) {
                 show(MESSAGES.too_many_requests);
             } else if (error.status === 402) {

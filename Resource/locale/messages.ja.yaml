@@ -123,6 +123,8 @@ ecauth_login43.front.login.error: パスキーでログインできませんで�
 # NotAllowedError は、キャンセルと「使えるパスキーが無い」の両方で起き、区別できない。
 ecauth_login43.front.login.cancelled: パスキーでのログインを中止しました。パスキーをまだ登録していない場合は、パスワードでログインしてください。
 ecauth_login43.front.login.unknown_credential: このパスキーは登録されていません。パスワードでログインしてから、マイページで登録し直してください。
+# 管理画面と店舗はドメインが同じなので、端末の候補に管理者のパスキーも並ぶ。
+ecauth_login43.front.login.b2b_credential: 選択したパスキーは、お客様のログインには使えません。会員のメールアドレスが表示されているパスキーを選んでください。
 
 # 店舗: マイページ
 ecauth_login43.front.mypage.title: パスキー
