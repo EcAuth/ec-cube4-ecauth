@@ -155,6 +155,9 @@ ecauth_login43.front.mypage.create.conflict: 登録の途中で会員情報が�
 ecauth_login43.front.mypage.create.reauth_required: ご本人の確認の有効期限が切れました。もう一度確認してください。
 ecauth_login43.front.mypage.create.error: パスキーを追加できませんでした。時間をおいてお試しください。
 
+# 管理画面: 会員
+ecauth_login43.admin.customer.activation_link_renewed: メールアドレスを変えたため、お送り済みの確認メールのリンクは使えなくなりました。会員一覧の「仮会員メール再送」で、新しいアドレスに送ってください。
+
 # 店舗: 会員登録
 ecauth_login43.front.entry.label: パスキー
 ecauth_login43.front.entry.checkbox: パスワードを決めずに、パスキーで登録する

@@ -47,6 +47,11 @@ class CustomerEntryListener implements EventSubscriberInterface
     private $entityManager;
 
     /**
+     * @var CustomerChangeListener
+     */
+    private $customerChangeListener;
+
+    /**
      * @var LoggerInterface
      */
     private $logger;
@@ -56,12 +61,14 @@ class CustomerEntryListener implements EventSubscriberInterface
         BaseInfoRepository $baseInfoRepository,
         EccubeConfig $eccubeConfig,
         EntityManagerInterface $entityManager,
+        CustomerChangeListener $customerChangeListener,
         LoggerInterface $logger
     ) {
         $this->customerPasskeyService = $customerPasskeyService;
         $this->baseInfoRepository = $baseInfoRepository;
         $this->eccubeConfig = $eccubeConfig;
         $this->entityManager = $entityManager;
+        $this->customerChangeListener = $customerChangeListener;
         $this->logger = $logger;
     }
 
@@ -73,6 +80,7 @@ class CustomerEntryListener implements EventSubscriberInterface
         return [
             EccubeEvents::FRONT_ENTRY_INDEX_INITIALIZE => 'onEntryInitialize',
             EccubeEvents::FRONT_ENTRY_ACTIVATE_COMPLETE => 'onActivateComplete',
+            EccubeEvents::ADMIN_CUSTOMER_EDIT_INDEX_COMPLETE => 'onAdminCustomerEdit',
         ];
     }
 
@@ -131,12 +139,25 @@ class CustomerEntryListener implements EventSubscriberInterface
         if ($request === null || $request->attributes->get('_route') !== 'entry_activate' || !$Customer instanceof Customer) {
             return;
         }
+        // お客様用を設定していない間は、メールアドレスを変えても確認リンクが変わらない
+        // （CustomerChangeListener）。どのアドレスで開いたか分からないので、確認済みにしない。
+        if (!$this->customerPasskeyService->isAvailable()) {
+            return;
+        }
 
         $Customer->setEcauthVerifiedEmailHash(VerifiedEmail::hash((string) $Customer->getEmail()));
         $this->entityManager->flush();
+        $this->customerPasskeyService->grantCreation($request->getSession(), $Customer);
+    }
 
-        if ($this->customerPasskeyService->isAvailable()) {
-            $this->customerPasskeyService->grantCreation($request->getSession(), $Customer);
+    /**
+     * 確認リンクを無効にしたことを、変えた管理者に知らせる。本体は再送が要ることを案内しない。
+     */
+    public function onAdminCustomerEdit(EventArgs $event): void
+    {
+        $request = $event->getRequest();
+        if ($request !== null && $this->customerChangeListener->hasRenewedActivationLink()) {
+            $request->getSession()->getFlashBag()->add('eccube.admin.warning', 'ecauth_login43.admin.customer.activation_link_renewed');
         }
     }
 }
