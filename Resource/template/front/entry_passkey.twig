@@ -45,7 +45,8 @@
 
                 return;
             }
-            passwordRow.parentNode.insertBefore(row, passwordRow.nextSibling);
+            // 選んでからパスワードを入力するかが決まるので、パスワード欄の前に置く
+            passwordRow.parentNode.insertBefore(row, passwordRow);
             row.style.display = '';
             checkbox.addEventListener('change', toggle);
             // ブラウザの「戻る」で開き直すと、チェックの状態だけが後から戻る
