@@ -7,6 +7,7 @@ use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\UnitOfWork;
 use Eccube\Entity\Customer;
 use Eccube\Entity\Master\CustomerStatus;
+use Eccube\Util\StringUtil;
 use Plugin\EcAuthLogin43\Entity\Config;
 use Plugin\EcAuthLogin43\Entity\CustomerSync;
 use Plugin\EcAuthLogin43\Service\CustomerSyncPolicy;
@@ -25,6 +26,11 @@ class CustomerChangeListener
      */
     private $recorded = false;
 
+    /**
+     * @var bool
+     */
+    private $activationLinkRenewed = false;
+
     public function onFlush(OnFlushEventArgs $args): void
     {
         // EC-CUBE 4.2.1 が使う Doctrine ORM 2.11 には getObjectManager() が無い。
@@ -32,9 +38,14 @@ class CustomerChangeListener
         $unitOfWork = $entityManager->getUnitOfWork();
 
         $actions = [];
+        $emailChanged = [];
         foreach ($unitOfWork->getScheduledEntityUpdates() as $entity) {
             if ($entity instanceof Customer) {
-                $action = $this->detectUpdate($entity, $unitOfWork->getEntityChangeSet($entity));
+                $changes = $unitOfWork->getEntityChangeSet($entity);
+                if (isset($changes['email'])) {
+                    $emailChanged[] = $entity;
+                }
+                $action = $this->detectUpdate($entity, $changes);
                 if ($action !== null) {
                     $actions[] = [$entity, $action];
                 }
@@ -45,7 +56,7 @@ class CustomerChangeListener
                 $actions[] = [$entity, CustomerSyncPolicy::ACTION_DELETE];
             }
         }
-        if ($actions === []) {
+        if ($actions === [] && $emailChanged === []) {
             return;
         }
 
@@ -55,6 +66,9 @@ class CustomerChangeListener
         $clientId = $Config ? (string) ($Config->getFrontClientId() ?: $Config->getFrontSubjectClientId()) : '';
         if ($clientId === '') {
             return;
+        }
+        foreach ($emailChanged as $Customer) {
+            $this->renewActivationLink($entityManager, $unitOfWork, $Customer);
         }
         foreach ($actions as [$Customer, $action]) {
             $this->record($entityManager, $unitOfWork, $clientId, $Customer, $action);
@@ -67,6 +81,32 @@ class CustomerChangeListener
     public function hasRecorded(): bool
     {
         return $this->recorded;
+    }
+
+    /**
+     * このリクエストで、仮会員の確認リンクを無効にしたか
+     */
+    public function hasRenewedActivationLink(): bool
+    {
+        return $this->activationLinkRenewed;
+    }
+
+    /**
+     * 変える前のメールアドレスに届いた確認リンクを、使えなくする。
+     *
+     * リンクを開くと、その時点のメールアドレスを確認済みとする（CustomerEntryListener）。
+     * リンクが古いままだと、変えた後のメールアドレスを、受け取っていない人が確認済みにできる。
+     * 本会員の値は使われないが、後で仮会員に戻されることがあるので、状態によらず変える。
+     */
+    private function renewActivationLink(EntityManagerInterface $entityManager, UnitOfWork $unitOfWork, Customer $Customer): void
+    {
+        $Customer->setSecretKey(StringUtil::random(32));
+        $unitOfWork->recomputeSingleEntityChangeSet($entityManager->getClassMetadata(Customer::class), $Customer);
+
+        $Status = $Customer->getStatus();
+        if ($Status !== null && (int) $Status->getId() === CustomerStatus::PROVISIONAL) {
+            $this->activationLinkRenewed = true;
+        }
     }
 
     /**

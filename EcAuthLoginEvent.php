@@ -3,10 +3,14 @@
 namespace Plugin\EcAuthLogin43;
 
 use Eccube\Event\TemplateEvent;
+use Plugin\EcAuthLogin43\Controller\Front\CustomerEntryPasskeyController;
 use Plugin\EcAuthLogin43\Service\AdminPasswordLoginPolicy;
 use Plugin\EcAuthLogin43\Service\CustomerLoginSession;
 use Plugin\EcAuthLogin43\Service\CustomerPasskeyService;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\User\UserInterface;
 
 class EcAuthLoginEvent implements EventSubscriberInterface
 {
@@ -25,14 +29,28 @@ class EcAuthLoginEvent implements EventSubscriberInterface
      */
     private $customerPasskeyService;
 
+    /**
+     * @var RequestStack
+     */
+    private $requestStack;
+
+    /**
+     * @var TokenStorageInterface
+     */
+    private $tokenStorage;
+
     public function __construct(
         string $ecauth_auth_js_version,
         AdminPasswordLoginPolicy $adminPasswordLoginPolicy,
-        CustomerPasskeyService $customerPasskeyService
+        CustomerPasskeyService $customerPasskeyService,
+        RequestStack $requestStack,
+        TokenStorageInterface $tokenStorage
     ) {
         $this->authJsVersion = $ecauth_auth_js_version;
         $this->adminPasswordLoginPolicy = $adminPasswordLoginPolicy;
         $this->customerPasskeyService = $customerPasskeyService;
+        $this->requestStack = $requestStack;
+        $this->tokenStorage = $tokenStorage;
     }
 
     /**
@@ -45,6 +63,7 @@ class EcAuthLoginEvent implements EventSubscriberInterface
             'Mypage/login.twig' => 'onMypageLoginTwig',
             'Shopping/login.twig' => 'onShoppingLoginTwig',
             'Mypage/navi.twig' => 'onMypageNaviTwig',
+            'Entry/activate.twig' => 'onEntryActivateTwig',
         ];
     }
 
@@ -92,6 +111,27 @@ class EcAuthLoginEvent implements EventSubscriberInterface
         if ($position !== false) {
             $event->setSource(substr($source, 0, $position).$item.substr($source, $position));
         }
+    }
+
+    /**
+     * 会員登録の完了画面に「パスキーを作成」を足す。確認メールのリンクを開いて本会員に
+     * なったときだけ、作成の許可がある（EventListener/CustomerEntryListener）。
+     */
+    public function onEntryActivateTwig(TemplateEvent $event)
+    {
+        $request = $this->requestStack->getCurrentRequest();
+        if ($request === null || !$this->customerPasskeyService->isAvailable()) {
+            return;
+        }
+        $token = $this->tokenStorage->getToken();
+        $User = $token === null ? null : $token->getUser();
+        $Customer = $this->customerPasskeyService->findGrantedCustomer($request->getSession(), $User instanceof UserInterface ? $User : null);
+        if ($Customer === null) {
+            return;
+        }
+        $event->setParameter('ecauth_entry_csrf_token_id', CustomerEntryPasskeyController::csrfTokenId($Customer));
+        $event->setParameter('ecauth_auth_js_version', $this->authJsVersion);
+        $event->addSnippet('@EcAuthLogin43/front/entry_activate_passkey.twig');
     }
 
     /**

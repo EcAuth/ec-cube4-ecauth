@@ -49,6 +49,18 @@ class PasskeyCreationGrantTest extends TestCase
         self::assertFalse($this->grant->isGranted($this->session, 1, self::NOW + $lifetime));
     }
 
+    public function testCustomerIdIsAvailableOnlyWhileGranted(): void
+    {
+        self::assertNull($this->grant->getCustomerId($this->session, self::NOW));
+
+        $this->grant->grant($this->session, 7, self::NOW);
+        self::assertSame(7, $this->grant->getCustomerId($this->session, self::NOW));
+        self::assertNull($this->grant->getCustomerId($this->session, self::NOW + PasskeyCreationGrant::LIFETIME_SECONDS));
+
+        $this->grant->revoke($this->session);
+        self::assertNull($this->grant->getCustomerId($this->session, self::NOW));
+    }
+
     public function testRevokedAfterUse(): void
     {
         $this->grant->grant($this->session, 1, self::NOW);

@@ -1,0 +1,64 @@
+{# 会員登録の入力画面と確認画面に出す項目。本体のどちらのテンプレートからも form_row で呼ばれる。 #}
+{% block ecauth_passkey_signup_row %}
+    {% set password_id = form.parent.plain_password.first.vars.id %}
+    {% if app.request.get('mode') == 'confirm' and form.parent.vars.valid %}
+        {% if checked %}
+            <dl id="ecauth-entry-passkey">
+                <dt><label class="ec-label">{{ 'ecauth_login43.front.entry.label'|trans }}</label></dt>
+                <dd>
+                    <span style="display: inline-block; line-height: 1.6;">{{ 'ecauth_login43.front.entry.confirm'|trans }}</span>
+                    <input type="hidden" name="{{ full_name }}" value="1">
+                </dd>
+            </dl>
+            <script>
+            (function() {
+                // 決めていないパスワードを「********」と表示しない
+                var password = document.getElementById('{{ password_id|e('js') }}');
+                var row = password && password.closest('dl');
+                if (row) {
+                    row.style.display = 'none';
+                }
+            })();
+            </script>
+        {% endif %}
+    {% else %}
+        <dl id="ecauth-entry-passkey" style="display: none;">
+            <dt><label class="ec-label">{{ 'ecauth_login43.front.entry.label'|trans }}</label></dt>
+            <dd>
+                <div class="ec-checkbox">
+                    <label>
+                        <input type="checkbox" id="{{ id }}" name="{{ full_name }}" value="1"{% if checked %} checked{% endif %}>
+                        {{ 'ecauth_login43.front.entry.checkbox'|trans }}
+                    </label>
+                </div>
+                <p style="margin: 8px 0 16px; font-size: 12px; line-height: 1.6;">{{ 'ecauth_login43.front.entry.hint'|trans }}</p>
+            </dd>
+        </dl>
+        <script>
+        (function() {
+            var row = document.getElementById('ecauth-entry-passkey');
+            var checkbox = document.getElementById('{{ id|e('js') }}');
+            var password = document.getElementById('{{ password_id|e('js') }}');
+            var passwordRow = password && password.closest('dl');
+            if (!passwordRow || location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
+                checkbox.checked = false;
+
+                return;
+            }
+            passwordRow.parentNode.insertBefore(row, passwordRow.nextSibling);
+            row.style.display = '';
+            checkbox.addEventListener('change', toggle);
+            // ブラウザの「戻る」で開き直すと、チェックの状態だけが後から戻る
+            window.addEventListener('pageshow', toggle);
+            toggle();
+
+            function toggle() {
+                passwordRow.style.display = checkbox.checked ? 'none' : '';
+                passwordRow.querySelectorAll('input').forEach(function(input) {
+                    input.disabled = checkbox.checked;
+                });
+            }
+        })();
+        </script>
+    {% endif %}
+{% endblock %}

@@ -152,3 +152,10 @@ eccube:
             type: ['customer']
             limit: 10
             interval: '1 minute'
+        # 会員登録の完了画面。ログインしていないので、IP ごとに数える。
+        ecauth_customer_passkey_entry:
+            route: ecauth_customer_passkey_entry_options
+            method: ['POST']
+            type: ['ip']
+            limit: 10
+            interval: '1 minute'
