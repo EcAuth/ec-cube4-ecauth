@@ -138,14 +138,17 @@ op run --env-file=.env.tpl -- bash -c '
 ```
 ec-cube4-ecauth/
 ├── composer.json                    # type: eccube-plugin, code: EcAuthLogin43
-├── PluginManager.php                # enable() でデフォルト Config 作成
+├── PluginManager.php                # 初期設定と、マイページの画面（dtb_page）の登録
 ├── EcAuthLoginEvent.php             # TemplateEvent サブスクライバ
 ├── EcAuthLoginNav.php               # 管理画面ナビゲーション
 ├── Controller/
 │   ├── Admin/
 │   │   ├── ConfigController.php     # プラグイン設定画面
 │   │   └── PasskeyController.php    # パスキー管理画面
-│   ├── EcAuthCallbackController.php # 認証コールバック（認証不要）
+│   ├── Front/
+│   │   ├── CustomerPasskeyLoginController.php # 会員のパスキーログイン
+│   │   └── CustomerPasskeyController.php # マイページのパスキー管理
+│   ├── EcAuthCallbackController.php # 認証コールバック（認証不要。管理者と会員で共通）
 │   └── PasskeyAuthController.php    # パスキー認証/登録 API 中継
 ├── Entity/
 │   ├── Config.php                   # plg_ecauth_login43_config
@@ -156,12 +159,16 @@ ec-cube4-ecauth/
 ├── Repository/
 │   └── ConfigRepository.php
 ├── Security/
-│   └── AdminPasswordLoginListener.php # 管理画面のパスワード認証を拒否する
+│   ├── AdminPasswordLoginListener.php # 管理画面のパスワード認証を拒否する
+│   └── CustomerPasskeyAuthenticator.php # 確認済みの会員を本体の仕組みでログインさせる
 ├── Service/
 │   ├── AdminPasswordLoginPolicy.php # パスワード認証を無効化するかの判定
 │   ├── B2BExternalId.php            # register/options に渡す external_id（member:{member_id}）
+│   ├── CustomerLoginSession.php     # 会員のログインの途中経過（セッション）
+│   ├── CustomerPasskeyService.php   # 会員のパスキーのビジネスロジック
 │   ├── EcAuthApiClient.php          # EcAuth API HTTP クライアント
-│   └── PasskeyAuthService.php       # パスキー認証ビジネスロジック
+│   ├── PasskeyAuthService.php       # 管理者のパスキー認証ビジネスロジック
+│   └── PasskeyCreationGrant.php     # 本人確認の後にだけ出す、パスキー作成の許可
 ├── Resource/
 │   ├── config/services.yaml
 │   ├── locale/messages.ja.yaml
@@ -169,6 +176,7 @@ ec-cube4-ecauth/
 │   │   ├── config.twig
 │   │   ├── passkey_list.twig
 │   │   └── login_passkey.twig
+│   ├── template/front/              # ログイン画面のボタン、マイページ
 │   └── assets/js/
 │       └── ecauth-auth.umd.js       # @ecauth/auth-js のビルド済みファイル（コミットする。後述）
 ├── Tests/specs/                     # Playwright E2E テスト
@@ -281,6 +289,32 @@ Organization をまたいでグローバル一意なので、**テスト用テ�
   お客様用と区別できないので、client-resolve の `tenant_name` で確かめる
 - お客様用が管理者用と同じ接続先かは、client-resolve の結果どうしを比べる。staging のように
   解決できない環境では、警告を出して保存する
+
+### コールバックの URL は管理者と会員で共通
+
+`/ecauth/callback` は、`state` が会員のログインで保存した値（`Service/CustomerLoginSession`）と
+一致すれば会員として扱い、それ以外は管理者として扱う。会員用が有効で、管理者のログインの途中でも
+ないときは `mypage_login` に戻す。`admin_login` に転送すると、管理画面の URL を会員に教えてしまう。
+
+### 会員のパスキーは、別の会員の subject に作らせない
+
+EcAuth は、確認済みのメールアドレスが同じユーザーを 1 つにまとめる。そのまま登録すると、
+別の会員としてログインできるパスキーができてしまう。`CustomerPasskeyService` は、パスキーを作る前に
+`options.user.id`（subject）を見て、別の有効な会員が使っていれば止める。退会した会員が
+使っているときだけ、外して付け替える。
+
+### 店舗に画面を足すときは `dtb_page` に登録する
+
+登録の無い画面は、4.3 ではヘッダーもフッターも出ず、4.2 では 500 になる。`PluginManager` が
+有効化と更新のときに登録する。テンプレートは `@EcAuthLogin43/...` ではなく
+`EcAuthLogin43/Resource/template/front/...` で参照する。管理画面のページ管理で編集すると
+`app/template/default/` の下の同じ名前に保存されるので、この名前でないと編集が反映されない。
+
+### 店舗の画面で送信ボタンを使うときは、画面を覆う表示を外す
+
+本体の `function.js` は、送信ボタンを押すと `bg-load-overlay` で画面全体を覆う。`fetch` で送る
+フォームや、`confirm` でキャンセルしたときは画面を移らないので、`loadingOverlay('hide')` を
+呼ばないと何も押せなくなる。
 
 ### auth-js は同梱したファイルだけを読み込む
 

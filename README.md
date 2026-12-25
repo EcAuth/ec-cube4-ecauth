@@ -1,12 +1,14 @@
 # EcAuthLogin43 - EC-CUBE 4.2/4.3系 EcAuth 認証プラグイン
 
-EC-CUBE 4.2/4.3系管理画面向けの EcAuth B2Bパスキー認証プラグインです。
+EC-CUBE 4.2/4.3系の管理画面と店舗（お客様）のログインに、EcAuth のパスキー認証を追加するプラグインです。
 
 ## 機能
 
 - 管理画面へのパスキー（WebAuthn/FIDO2）ログイン
 - パスキー管理画面（登録・一覧・削除）
 - 管理画面のパスワード認証の無効化（パスキーへの一本化）
+- お客様のパスキーログイン（ログイン画面・購入手続き中のログイン画面）
+- マイページでのパスキーの追加・一覧・削除
 - EcAuth Identity Provider との連携
 
 ## 要件
@@ -34,6 +36,49 @@ bin/console eccube:plugin:enable --code=EcAuthLogin43
 
 1. 管理画面 > 設定 > EcAuth 設定 を開く
 2. 管理者用の Client ID と Client Secret を入力して保存
+3. お客様にもパスキーを使ってもらう場合は、お客様用の Client ID と Client Secret も入力して保存
+
+## お客様のパスキーログイン
+
+お客様用の Client ID と Client Secret を保存すると、次の画面に表示されます。保存するまでは、
+店舗の画面には何も追加されません。
+
+- ログイン画面と、購入手続き中のログイン画面: 「パスキーでログイン」ボタン
+- マイページのナビ: 「パスキー」
+
+お客様はパスワードでログインし、マイページの「パスキー」から登録します。追加するときは、
+パスワードか登録済みのパスキーで本人確認をします。パスワードでのログインはこれまでどおり使えます。
+
+ボタンは JavaScript でログインフォームの中に置くので、ログイン画面のテンプレートを変更して
+いても、メールアドレスの入力欄の名前が `login_email` のままなら表示されます。
+
+### 操作の回数の制限
+
+EC-CUBE のレート制限の機能で、次のとおり制限しています。超えるとしばらく操作できません。
+
+| 名前 | 対象 | 上限 |
+|---|---|---|
+| `ecauth_customer_passkey_login` | パスキーでのログイン（IP アドレスごと） | 1 分に 10 回 |
+| `ecauth_customer_passkey_reauth` | パスキーでの本人確認（会員ごと） | 1 分に 10 回 |
+| `ecauth_customer_passkey_verify_password` | パスワードでの本人確認（会員ごと） | 30 分に 10 回 |
+| `ecauth_customer_passkey_register` | パスキーの作成（会員ごと） | 1 分に 10 回 |
+
+変えるときは、`app/Customize/Resource/config/services.yaml` に同じ名前で書きます。一部だけを
+書くことはできないので、`route` から `interval` まですべて書いてください。
+
+```yaml
+eccube:
+    rate_limiter:
+        ecauth_customer_passkey_login:
+            route: ecauth_customer_passkey_login_options
+            method: ['POST']
+            type: ['ip']
+            limit: 30
+            interval: '1 minute'
+```
+
+> **注意**: CDN やロードバランサーを使っている場合は、`TRUSTED_PROXIES` を設定してください。
+> 設定しないと全員が同じ IP アドレスに見え、店舗全体で 1 分に 10 回までになります。
 
 ## 管理画面のパスワード認証を無効化する
 

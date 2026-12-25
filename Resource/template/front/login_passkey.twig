@@ -1,0 +1,87 @@
+{# ページの末尾に出力し、JavaScript でログインフォームのボタンの下へ移す。 #}
+<style>
+    [id^="ecauth-customer-login"][hidden] { display: none !important; }
+    {# 本体の CSS はログイン画面の p を白にする #}
+    #ecauth-customer-login #ecauth-customer-login-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: #525263; }
+    #ecauth-customer-login-message.ec-errorMessage { margin: 12px 0 0; line-height: 1.6; color: #c0392b; }
+</style>
+<div id="ecauth-customer-login" style="margin-top: 16px;" hidden>
+    <button type="button" id="ecauth-customer-login-button" class="ec-blockBtn--action">{{ 'ecauth_login43.front.login.button'|trans }}</button>
+    <p id="ecauth-customer-login-hint">{{ 'ecauth_login43.front.login.hint'|trans }}</p>
+</div>
+<p id="ecauth-customer-login-message" class="ec-errorMessage" role="alert"{% if not app.session.flashBag.has('ecauth_login43.front.error') %} hidden{% endif %}>
+    {%- for message in app.session.flashBag.get('ecauth_login43.front.error') %}{{ message|trans }}{% endfor -%}
+</p>
+<script src="{{ asset('EcAuthLogin43/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_auth_js_version }}"></script>
+<script>
+(function() {
+    var MESSAGES = {
+        error: '{{ 'ecauth_login43.front.login.error'|trans|e('js') }}',
+        cancelled: '{{ 'ecauth_login43.front.login.cancelled'|trans|e('js') }}',
+        unknown_credential: '{{ 'ecauth_login43.front.login.unknown_credential'|trans|e('js') }}',
+        too_many_requests: '{{ 'ecauth_login43.front.too_many_requests'|trans|e('js') }}',
+        payment_required: '{{ 'ecauth_login43.front.payment_required'|trans|e('js') }}',
+        processing: '{{ 'ecauth_login43.front.login.processing'|trans|e('js') }}'
+    };
+    var container = document.getElementById('ecauth-customer-login');
+    var button = document.getElementById('ecauth-customer-login-button');
+    var message = document.getElementById('ecauth-customer-login-message');
+    var label = button.textContent;
+
+    var input = document.querySelector('input[name="login_email"]');
+    var form = input ? input.form : null;
+    var submit = form ? form.querySelector('button[type="submit"], input[type="submit"]') : null;
+    if (submit) {
+        submit.parentNode.appendChild(container);
+        submit.parentNode.appendChild(message);
+    }
+
+    if (location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
+        return;
+    }
+    container.hidden = false;
+
+    // ブラウザの「戻る」で開き直したときに、押せないまま残さない
+    window.addEventListener('pageshow', reset);
+
+    button.addEventListener('click', function() {
+        button.disabled = true;
+        button.textContent = MESSAGES.processing;
+        message.hidden = true;
+
+        EcAuth.webauthn.authenticate({
+            optionsUrl: '{{ url('ecauth_customer_passkey_login_options', { screen: ecauth_login_screen })|e('js') }}',
+            verifyUrl: '{{ url('ecauth_customer_passkey_login_verify')|e('js') }}',
+            csrfToken: '{{ csrf_token('ecauth_customer_passkey')|e('js') }}'
+        }).then(function(result) {
+            window.location.href = result.redirect_url;
+        }).catch(function(error) {
+            reset();
+            if (error.name === 'NotAllowedError') {
+                show(MESSAGES.cancelled);
+            } else if (error.code === 'unknown_credential') {
+                // EcAuth に無いパスキーだけを、端末の候補から外してもらう
+                EcAuth.webauthn.signalUnknownCredential({ rpId: error.rpId, credentialId: error.credentialId });
+                show(MESSAGES.unknown_credential);
+            } else if (error.status === 429) {
+                show(MESSAGES.too_many_requests);
+            } else if (error.status === 402) {
+                show(MESSAGES.payment_required);
+            } else {
+                console.error('Passkey login failed:', error);
+                show(MESSAGES.error);
+            }
+        });
+    });
+
+    function reset() {
+        button.disabled = false;
+        button.textContent = label;
+    }
+
+    function show(text) {
+        message.textContent = text;
+        message.hidden = false;
+    }
+})();
+</script>

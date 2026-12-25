@@ -22,7 +22,8 @@
     "phpstan/phpstan": "^1.10",
     "phpunit/phpunit": "^9.6",
     "rector/rector": "^1.0",
-    "symfony/cache": "^5.4 || ^6.4 || ^7.0"
+    "symfony/cache": "^5.4 || ^6.4 || ^7.0",
+    "symfony/http-foundation": "^5.4 || ^6.4 || ^7.0"
   },
   "autoload-dev": {
     "psr-4": {

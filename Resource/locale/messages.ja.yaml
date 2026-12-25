@@ -114,3 +114,48 @@ ecauth_login43.admin.login.password_disabled.notice_unavailable: パスワード
 ecauth_login43.admin.callback.error: 認証に失敗しました。
 ecauth_login43.admin.callback.state_mismatch: 認証リクエストが不正です。
 ecauth_login43.admin.callback.user_not_found: 対応する管理者アカウントが見つかりません。
+
+# 店舗: ログイン画面
+ecauth_login43.front.login.button: パスキーでログイン
+ecauth_login43.front.login.processing: 認証しています
+ecauth_login43.front.login.hint: パスキーは、ログイン後にマイページの「パスキー」から登録できます。
+ecauth_login43.front.login.error: パスキーでログインできませんでした。もう一度お試しいただくか、パスワードでログインしてください。
+# NotAllowedError は、キャンセルと「使えるパスキーが無い」の両方で起き、区別できない。
+ecauth_login43.front.login.cancelled: パスキーでのログインを中止しました。パスキーをまだ登録していない場合は、パスワードでログインしてください。
+ecauth_login43.front.login.unknown_credential: このパスキーは登録されていません。パスワードでログインしてから、マイページで登録し直してください。
+
+# 店舗: マイページ
+ecauth_login43.front.mypage.title: パスキー
+ecauth_login43.front.mypage.description: パスキーを登録すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードの入力は要りません。
+ecauth_login43.front.mypage.list_error: パスキーの一覧を取得できませんでした。時間をおいて開き直してください。
+ecauth_login43.front.mypage.empty: 登録済みのパスキーはありません。
+ecauth_login43.front.mypage.created_at: "登録: %date%"
+ecauth_login43.front.mypage.last_used_at: "最後に使った日時: %date%"
+ecauth_login43.front.mypage.never_used: まだ使っていません
+ecauth_login43.front.mypage.unknown_device: 名前のないパスキー
+ecauth_login43.front.mypage.delete: 削除
+ecauth_login43.front.mypage.delete.confirm: このパスキーを削除しますか？削除すると、このパスキーではログインできなくなります。
+ecauth_login43.front.mypage.delete.success: パスキーを削除しました。
+ecauth_login43.front.mypage.delete.error: パスキーを削除できませんでした。時間をおいてお試しください。
+ecauth_login43.front.mypage.add: パスキーを追加
+ecauth_login43.front.mypage.add.success: パスキーを追加しました。
+ecauth_login43.front.mypage.not_supported: このブラウザではパスキーを追加できません。パスキーに対応したブラウザで開いてください。
+ecauth_login43.front.mypage.reauth.title: ご本人の確認
+ecauth_login43.front.mypage.reauth.description: パスキーを追加する前に、ご本人であることを確認します。
+ecauth_login43.front.mypage.reauth.password: パスワード
+ecauth_login43.front.mypage.reauth.password.submit: パスワードで確認
+ecauth_login43.front.mypage.reauth.password.error: パスワードが正しくありません。
+ecauth_login43.front.mypage.reauth.passkey.submit: 登録済みのパスキーで確認
+ecauth_login43.front.mypage.reauth.passkey.error: ログイン中の会員のパスキーではないため、確認できませんでした。
+ecauth_login43.front.mypage.create.title: パスキーの作成
+ecauth_login43.front.mypage.create.description: ご本人の確認ができました。この端末の案内に沿って、パスキーを作成してください。
+ecauth_login43.front.mypage.create.submit: パスキーを作成
+ecauth_login43.front.mypage.create.already_registered: この端末のパスキーは、すでに登録されています。
+ecauth_login43.front.mypage.create.conflict: 登録の途中で会員情報が変わりました。もう一度「パスキーを作成」を押してください。
+ecauth_login43.front.mypage.create.reauth_required: ご本人の確認の有効期限が切れました。もう一度確認してください。
+ecauth_login43.front.mypage.create.error: パスキーを追加できませんでした。時間をおいてお試しください。
+
+# 店舗: 共通
+ecauth_login43.front.cancelled: 操作を中止しました。もう一度お試しください。
+ecauth_login43.front.too_many_requests: 操作の回数が多すぎます。しばらく待ってからお試しください。
+ecauth_login43.front.payment_required: 現在、新しいパスキーのご利用を受け付けていません。パスワードでログインしてください。

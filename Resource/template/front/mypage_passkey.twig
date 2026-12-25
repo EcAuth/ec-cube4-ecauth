@@ -1,0 +1,247 @@
+{% extends 'default_frame.twig' %}
+
+{% set mypageno = 'ecauth_passkey' %}
+
+{% set body_class = 'mypage' %}
+
+{% block stylesheet %}
+<style>
+    {# テーマの display 指定に負けないようにする #}
+    [id^="ecauth-passkey"][hidden] { display: none !important; }
+    .ecauth-passkey p { margin: 0 0 16px; line-height: 1.6; }
+    .ecauth-passkey .ec-errorMessage { color: #c0392b; }
+</style>
+{% endblock %}
+
+{% block javascript %}
+<script src="{{ asset('EcAuthLogin43/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_auth_js_version }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var MESSAGES = {
+        not_supported: '{{ 'ecauth_login43.front.mypage.not_supported'|trans|e('js') }}',
+        cancelled: '{{ 'ecauth_login43.front.cancelled'|trans|e('js') }}',
+        too_many_requests: '{{ 'ecauth_login43.front.too_many_requests'|trans|e('js') }}',
+        payment_required: '{{ 'ecauth_login43.front.payment_required'|trans|e('js') }}',
+        invalid_password: '{{ 'ecauth_login43.front.mypage.reauth.password.error'|trans|e('js') }}',
+        reauthentication_failed: '{{ 'ecauth_login43.front.mypage.reauth.passkey.error'|trans|e('js') }}',
+        unknown_credential: '{{ 'ecauth_login43.front.mypage.reauth.passkey.error'|trans|e('js') }}',
+        already_registered: '{{ 'ecauth_login43.front.mypage.create.already_registered'|trans|e('js') }}',
+        registration_conflict: '{{ 'ecauth_login43.front.mypage.create.conflict'|trans|e('js') }}',
+        reauthentication_required: '{{ 'ecauth_login43.front.mypage.create.reauth_required'|trans|e('js') }}',
+        error: '{{ 'ecauth_login43.front.mypage.create.error'|trans|e('js') }}'
+    };
+    var CSRF_TOKEN = '{{ csrf_token('ecauth_customer_passkey')|e('js') }}';
+
+    var addButton = document.getElementById('ecauth-passkey-add');
+    var reauthStep = document.getElementById('ecauth-passkey-reauth');
+    var createStep = document.getElementById('ecauth-passkey-create');
+    var passwordForm = document.getElementById('ecauth-passkey-password-form');
+    var passwordInput = document.getElementById('ecauth-passkey-password');
+    var reauthButton = document.getElementById('ecauth-passkey-reauth-button');
+    var createButton = document.getElementById('ecauth-passkey-create-button');
+    var message = document.getElementById('ecauth-passkey-message');
+
+    document.querySelectorAll('.ecauth-passkey-delete').forEach(function(form) {
+        form.addEventListener('submit', function(event) {
+            if (!window.confirm('{{ 'ecauth_login43.front.mypage.delete.confirm'|trans|e('js') }}')) {
+                event.preventDefault();
+                hideOverlay();
+            }
+        });
+    });
+
+    if (location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
+        show(MESSAGES.not_supported);
+
+        return;
+    }
+    addButton.hidden = false;
+    addButton.addEventListener('click', function() {
+        showStep(reauthStep);
+        passwordInput.focus();
+    });
+
+    passwordForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+        run(passwordForm.querySelector('button'), function() {
+            return fetch('{{ url('ecauth_customer_passkey_verify_password')|e('js') }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
+                body: JSON.stringify({ password: passwordInput.value })
+            }).then(function(response) {
+                return response.json().catch(function() { return {}; }).then(function(body) {
+                    if (body.success !== true) {
+                        throw { status: response.status, code: body.error };
+                    }
+                    passwordInput.value = '';
+                    showStep(createStep);
+                });
+            });
+        });
+    });
+
+    if (reauthButton) {
+        reauthButton.addEventListener('click', function() {
+            run(reauthButton, function() {
+                return EcAuth.webauthn.authenticate({
+                    optionsUrl: '{{ url('ecauth_customer_passkey_reauth_options')|e('js') }}',
+                    verifyUrl: '{{ url('ecauth_customer_passkey_reauth_verify')|e('js') }}',
+                    csrfToken: CSRF_TOKEN
+                }).then(function() {
+                    showStep(createStep);
+                });
+            });
+        });
+    }
+
+    // 本人確認の直後に自動で作成を始めない。ブラウザによっては、ボタンを押した操作の中で
+    // 呼ばないと作成のダイアログが出ないため。
+    createButton.addEventListener('click', function() {
+        run(createButton, function() {
+            return EcAuth.webauthn.register({
+                optionsUrl: '{{ url('ecauth_customer_passkey_register_options')|e('js') }}',
+                verifyUrl: '{{ url('ecauth_customer_passkey_register_verify')|e('js') }}',
+                csrfToken: CSRF_TOKEN
+            }).then(function() {
+                window.location.reload();
+            });
+        });
+    });
+
+    function run(button, action) {
+        button.disabled = true;
+        message.hidden = true;
+        action().catch(function(error) {
+            if (error.code === 'reauthentication_required') {
+                showStep(reauthStep);
+            }
+            show(describe(error));
+        }).then(function() {
+            button.disabled = false;
+            hideOverlay();
+        });
+    }
+
+    // 本体の function.js は、送信ボタンを押すと画面全体を覆う。画面を移らないときは外す。
+    function hideOverlay() {
+        if (typeof window.loadingOverlay === 'function') {
+            window.loadingOverlay('hide');
+        }
+    }
+
+    function describe(error) {
+        if (error.name === 'NotAllowedError') {
+            return MESSAGES.cancelled;
+        }
+        if (error.name === 'InvalidStateError') {
+            return MESSAGES.already_registered;
+        }
+        if (error.status === 429) {
+            return MESSAGES.too_many_requests;
+        }
+        if (error.status === 402) {
+            return MESSAGES.payment_required;
+        }
+        if (error.code && Object.prototype.hasOwnProperty.call(MESSAGES, error.code)) {
+            return MESSAGES[error.code];
+        }
+        console.error('Passkey operation failed:', error);
+
+        return MESSAGES.error;
+    }
+
+    function showStep(step) {
+        addButton.hidden = true;
+        reauthStep.hidden = step !== reauthStep;
+        createStep.hidden = step !== createStep;
+        message.hidden = true;
+    }
+
+    function show(text) {
+        message.textContent = text;
+        message.hidden = false;
+    }
+});
+</script>
+{% endblock %}
+
+{% block main %}
+    <div class="ec-layoutRole__main">
+        <div class="ec-mypageRole">
+            <div class="ec-pageHeader">
+                <h1>{{ 'front.mypage.title'|trans }}/{{ 'ecauth_login43.front.mypage.title'|trans }}</h1>
+            </div>
+            {{ include('Mypage/navi.twig') }}
+        </div>
+        <div class="ec-mypageRole">
+            <div class="ec-off1Grid">
+                <div class="ec-off1Grid__cell ecauth-passkey">
+                    {% for flash in app.session.flashBag.get('ecauth_login43.front.success') %}
+                        <p id="ecauth-passkey-success" role="status" style="font-weight: bold;">{{ flash|trans }}</p>
+                    {% endfor %}
+                    {% for flash in app.session.flashBag.get('ecauth_login43.front.error') %}
+                        <p class="ec-errorMessage" role="alert">{{ flash|trans }}</p>
+                    {% endfor %}
+
+                    <p>{{ 'ecauth_login43.front.mypage.description'|trans }}</p>
+
+                    {% if passkeys is null %}
+                        <p class="ec-errorMessage">{{ 'ecauth_login43.front.mypage.list_error'|trans }}</p>
+                    {% elseif passkeys is empty %}
+                        <p>{{ 'ecauth_login43.front.mypage.empty'|trans }}</p>
+                    {% else %}
+                        <ul id="ecauth-passkey-list" style="margin: 24px 0; padding: 0; list-style: none; border-top: 1px solid #ccc;">
+                            {% for passkey in passkeys %}
+                                <li style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid #ccc;">
+                                    <div>
+                                        <div style="font-weight: bold;">{{ passkey.device_name|default('ecauth_login43.front.mypage.unknown_device'|trans) }}</div>
+                                        <div style="font-size: 12px;">{{ 'ecauth_login43.front.mypage.created_at'|trans({ '%date%': passkey.created_at|date('Y/m/d H:i', eccube_timezone) }) }}</div>
+                                        <div style="font-size: 12px;">
+                                            {%- if passkey.last_used_at|default(null) -%}
+                                                {{ 'ecauth_login43.front.mypage.last_used_at'|trans({ '%date%': passkey.last_used_at|date('Y/m/d H:i', eccube_timezone) }) }}
+                                            {%- else -%}
+                                                {{ 'ecauth_login43.front.mypage.never_used'|trans }}
+                                            {%- endif -%}
+                                        </div>
+                                    </div>
+                                    <form method="post" class="ecauth-passkey-delete" action="{{ url('ecauth_customer_passkey_delete', { credentialId: passkey.credential_id }) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('_token') }}">
+                                        <button type="submit" class="ec-inlineBtn">{{ 'ecauth_login43.front.mypage.delete'|trans }}</button>
+                                    </form>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
+                    <div style="margin-top: 24px; max-width: 420px;">
+                        <button type="button" id="ecauth-passkey-add" class="ec-blockBtn--action" hidden>{{ 'ecauth_login43.front.mypage.add'|trans }}</button>
+
+                        <div id="ecauth-passkey-reauth" hidden>
+                            <h2 style="font-size: 18px;">{{ 'ecauth_login43.front.mypage.reauth.title'|trans }}</h2>
+                            <p>{{ 'ecauth_login43.front.mypage.reauth.description'|trans }}</p>
+                            {% if passkeys %}
+                                <button type="button" id="ecauth-passkey-reauth-button" class="ec-blockBtn--action" style="margin-bottom: 24px;">{{ 'ecauth_login43.front.mypage.reauth.passkey.submit'|trans }}</button>
+                            {% endif %}
+                            <form id="ecauth-passkey-password-form">
+                                <input type="hidden" value="{{ app.user.email }}" autocomplete="username">
+                                <label for="ecauth-passkey-password">{{ 'ecauth_login43.front.mypage.reauth.password'|trans }}</label>
+                                <div class="ec-input">
+                                    <input type="password" id="ecauth-passkey-password" autocomplete="current-password" required>
+                                </div>
+                                <button type="submit" class="ec-blockBtn--cancel">{{ 'ecauth_login43.front.mypage.reauth.password.submit'|trans }}</button>
+                            </form>
+                        </div>
+
+                        <div id="ecauth-passkey-create" hidden>
+                            <h2 style="font-size: 18px;">{{ 'ecauth_login43.front.mypage.create.title'|trans }}</h2>
+                            <p>{{ 'ecauth_login43.front.mypage.create.description'|trans }}</p>
+                            <button type="button" id="ecauth-passkey-create-button" class="ec-blockBtn--action">{{ 'ecauth_login43.front.mypage.create.submit'|trans }}</button>
+                        </div>
+
+                        <p id="ecauth-passkey-message" class="ec-errorMessage" role="alert" style="margin-top: 16px;" hidden></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
