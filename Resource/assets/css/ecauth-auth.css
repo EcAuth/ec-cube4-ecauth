@@ -25,6 +25,23 @@
     display: none !important;
 }
 
+/* 広い欄に置いたときに、ボタンや入力欄が横いっぱいに伸びないようにする */
+.ecauth-ui-narrow {
+    box-sizing: border-box;
+    max-width: 420px;
+}
+.ecauth-ui-narrow--center {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* 画面の端まで使うテーマ（スマートフォン用など）で、左右に余白を取る */
+.ecauth-ui-inset {
+    box-sizing: border-box;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
 .ecauth-ui-panel {
     box-sizing: border-box;
     max-width: 480px;

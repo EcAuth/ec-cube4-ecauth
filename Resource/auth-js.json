@@ -1,7 +1,7 @@
 {
     "package": "@ecauth/auth-js",
     "version": "0.3.0",
-    "commit": "36c8a41",
+    "commit": "ff64b29",
     "files": [
         {
             "file": "Resource/assets/js/ecauth-auth.umd.js",
@@ -11,7 +11,7 @@
         {
             "file": "Resource/assets/css/ecauth-auth.css",
             "dist": "ecauth-auth.css",
-            "sha256": "006babeb45fc2d360624e892daad369bdeb9c9a79d86e4ef685e2a9b84230fb9"
+            "sha256": "c110890e3609dff36d994e76da7dee06244feb60496c8126eb4580b80ce7f877"
         }
     ]
 }
