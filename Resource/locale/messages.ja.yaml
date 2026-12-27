@@ -43,6 +43,13 @@ ecauth_login43.admin.config.front.tenant_unverified: お客様用 Client ID が�
 ecauth_login43.admin.config.front.client_changed.caution: 別の Client ID に変更すると、会員が登録したパスキーは使えなくなり、登録し直しが必要になります。空にすると会員のパスキーは使えなくなりますが、同じ Client ID に戻せばまた使えます。
 ecauth_login43.admin.config.front.client_changed.confirm: お客様用 Client ID を変更しようとしています。会員が登録したパスキーはすべて使えなくなり、登録し直しが必要になります。よろしいですか？
 ecauth_login43.admin.config.front.client_changed.cleared: お客様用 Client ID が変わったため、会員 %count% 人分のパスキーの紐付けを解除しました。
+ecauth_login43.admin.config.front.icon.title: パスキーのアイコンやバナーを表示する（任意）
+ecauth_login43.admin.config.front.icon.description: ログイン画面に、パスキーのアイコンや「パスキーでログインできます」といったバナーを表示できます。表示しなくても、パスキーは使えます。
+ecauth_login43.admin.config.front.icon.step.get: パスキーのアイコンは FIDO Alliance の商標です。FIDO Alliance のページから、利用規約に同意して入手します。アイコンの色は変えられません。明るい背景には黒、濃い背景には白のファイルを使ってください。
+ecauth_login43.admin.config.front.icon.step.get.link: パスキーのアイコンを入手する（FIDO Alliance）
+ecauth_login43.admin.config.front.icon.step.upload: 「コンテンツ管理 > ファイル管理」で、画像をアップロードします。
+ecauth_login43.admin.config.front.icon.step.place: 「コンテンツ管理 > ページ管理」の「MYページ/ログイン」で、表示したい場所に次のように書きます。ファイル名と大きさは、アップロードした画像に合わせてください。
+ecauth_login43.admin.config.front.icon.note: 「パスキーでログイン」のボタンは、この囲みの中の、画像の下に表示されます。囲みを書かない場合は、今までどおり「ログイン」ボタンの下に表示されます。バナーには、店舗で作った画像も使えます。
 ecauth_login43.admin.config.front.customer_activate.title: '警告: 会員登録時の確認メール（仮会員）が無効です'
 ecauth_login43.admin.config.front.customer_activate.notice: 登録されたメールアドレスが本人のものか確かめられないため、お客様用のパスキーを使う場合は有効にしてください。無効のままでは、パスキーだけでの新規会員登録を使えません。
 ecauth_login43.admin.config.front.customer_activate.link: 店舗設定を開く
