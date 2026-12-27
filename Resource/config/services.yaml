@@ -1,8 +1,9 @@
 parameters:
-    # 同梱した auth-js の「版-SHA-256 の先頭 12 桁」。読み込む URL に付け、ファイルを
+    # 同梱した auth-js の「版-ハッシュの先頭 12 桁」。読み込む URL に付け、ファイルを
     # 差し替えたあとに古いものがブラウザのキャッシュから使われないようにする。
+    # ハッシュは、Resource/auth-js.json の files の sha256 を順につないだ文字列の SHA-256。
     # 差し替えるときは Resource/auth-js.json と一緒に直す（BundledAuthJsTest が食い違いを検出する）。
-    ecauth_auth_js_version: '0.2.0-150cfe799f4c'
+    ecauth_auth_js_version: '0.3.0-2165b56b757d'
     # Client Resolve API の Discovery URL デフォルト値。
     # 環境変数 ECAUTH_CLIENT_RESOLVE_URL が設定されていればそちらが優先される。
     ecauth_default_discovery_url: 'https://api.ec-auth.io'
@@ -38,7 +39,7 @@ services:
         autowire: true
         autoconfigure: true
         bind:
-            $ecauth_auth_js_version: '%ecauth_auth_js_version%'
+            $ecauth_auth_js_version: '0.3.0-2165b56b757d'
             $discoveryUrl: '%env(default:ecauth_default_discovery_url:ECAUTH_CLIENT_RESOLVE_URL)%'
             $signupUrl: '%env(default:ecauth_default_signup_url:ECAUTH_SIGNUP_URL)%'
             $mypageUrl: '%env(default:ecauth_default_mypage_url:ECAUTH_MYPAGE_URL)%'

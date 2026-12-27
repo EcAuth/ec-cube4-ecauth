@@ -1,4 +1,7 @@
-{# 会員登録の入力画面と確認画面に出す項目。本体のどちらのテンプレートからも form_row で呼ばれる。 #}
+{#
+ # 会員登録の入力画面と確認画面に出す項目。本体のどちらのテンプレートからも form_row で呼ばれる。
+ # 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。
+ #}
 {% block ecauth_passkey_signup_row %}
     {% set password_id = form.parent.plain_password.first.vars.id %}
     {% if app.request.get('mode') == 'confirm' and form.parent.vars.valid %}
@@ -6,7 +9,10 @@
             <dl id="ecauth-entry-passkey">
                 <dt><label class="ec-label">{{ 'ecauth_login43.front.entry.label'|trans }}</label></dt>
                 <dd>
-                    <span style="display: inline-block; line-height: 1.6;">{{ 'ecauth_login43.front.entry.confirm'|trans }}</span>
+                    <link rel="stylesheet" href="{{ asset('EcAuthLogin43/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_asset_version }}">
+                    <div class="ecauth-ui">
+                        <div class="ecauth-ui-text">{{ 'ecauth_login43.front.entry.confirm'|trans }}</div>
+                    </div>
                     <input type="hidden" name="{{ full_name }}" value="1">
                 </dd>
             </dl>
@@ -16,28 +22,32 @@
                 var password = document.getElementById('{{ password_id|e('js') }}');
                 var row = password && password.closest('dl');
                 if (row) {
-                    row.style.display = 'none';
+                    row.hidden = true;
                 }
             })();
             </script>
         {% endif %}
     {% else %}
-        <dl id="ecauth-entry-passkey" style="display: none;">
+        <dl id="ecauth-entry-passkey" hidden>
             <dt><label class="ec-label">{{ 'ecauth_login43.front.entry.label'|trans }}</label></dt>
             <dd>
-                <div class="ec-checkbox">
-                    <label>
+                <link rel="stylesheet" href="{{ asset('EcAuthLogin43/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_asset_version }}">
+                <div class="ecauth-ui">
+                    <label class="ecauth-ui-choice">
                         <input type="checkbox" id="{{ id }}" name="{{ full_name }}" value="1"{% if checked %} checked{% endif %}>
-                        {{ 'ecauth_login43.front.entry.checkbox'|trans }}
+                        <span>{{ 'ecauth_login43.front.entry.checkbox'|trans }}</span>
                     </label>
+                    <div class="ecauth-ui-hint">{{ 'ecauth_login43.front.entry.hint'|trans }}</div>
+                    {# パスワード欄が消えた理由を、消えた場所の近くで伝える #}
+                    <div id="ecauth-entry-passkey-note" class="ecauth-ui-notice" role="status" hidden>{{ 'ecauth_login43.front.entry.no_password'|trans }}</div>
                 </div>
-                <p style="margin: 8px 0 16px; font-size: 12px; line-height: 1.6;">{{ 'ecauth_login43.front.entry.hint'|trans }}</p>
             </dd>
         </dl>
         <script>
         (function() {
             var row = document.getElementById('ecauth-entry-passkey');
             var checkbox = document.getElementById('{{ id|e('js') }}');
+            var note = document.getElementById('ecauth-entry-passkey-note');
             var password = document.getElementById('{{ password_id|e('js') }}');
             var passwordRow = password && password.closest('dl');
             if (!passwordRow || location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
@@ -47,14 +57,15 @@
             }
             // 選んでからパスワードを入力するかが決まるので、パスワード欄の前に置く
             passwordRow.parentNode.insertBefore(row, passwordRow);
-            row.style.display = '';
+            row.hidden = false;
             checkbox.addEventListener('change', toggle);
             // ブラウザの「戻る」で開き直すと、チェックの状態だけが後から戻る
             window.addEventListener('pageshow', toggle);
             toggle();
 
             function toggle() {
-                passwordRow.style.display = checkbox.checked ? 'none' : '';
+                passwordRow.hidden = checkbox.checked;
+                note.hidden = !checkbox.checked;
                 passwordRow.querySelectorAll('input').forEach(function(input) {
                     input.disabled = checkbox.checked;
                 });

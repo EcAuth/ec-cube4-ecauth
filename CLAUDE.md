@@ -189,8 +189,9 @@ ec-cube4-ecauth/
 │   │   ├── passkey_list.twig
 │   │   └── login_passkey.twig
 │   ├── template/front/              # ログイン画面のボタン、マイページ、会員登録
-│   └── assets/js/
-│       └── ecauth-auth.umd.js       # @ecauth/auth-js のビルド済みファイル（コミットする。後述）
+│   └── assets/                      # @ecauth/auth-js のビルド済みファイル（コミットする。後述）
+│       ├── js/ecauth-auth.umd.js
+│       └── css/ecauth-auth.css
 ├── Tests/specs/                     # Playwright E2E テスト
 ├── Dockerfile
 ├── docker-compose.yml
@@ -363,15 +364,32 @@ Client Secret を送ってしまう。
 ### auth-js は同梱したファイルだけを読み込む
 
 CDN は使わない。`Resource/assets/` は、本体の `PluginService::copyAssets()` が導入時と更新時に
-`html/plugin/EcAuthLogin43/assets/` へ配置する。差し替えるときは次の 3 つを一緒に直す
+`html/plugin/EcAuthLogin43/assets/` へ配置する。差し替えるときは次の 4 つを一緒に直す
 （食い違いは `Tests/Unit/BundledAuthJsTest.php` が検出する）。
 
 1. `Resource/assets/js/ecauth-auth.umd.js`（auth-js の `dist/` からコピー）
-2. `Resource/auth-js.json`（版、元のコミット、SHA-256）
-3. `services.yaml` の `ecauth_auth_js_version`（読み込む URL に付くキャッシュ対策の値）
+2. `Resource/assets/css/ecauth-auth.css`（同上。0.3.0 から）
+3. `Resource/auth-js.json`（版、元のコミット、ファイルごとの SHA-256）
+4. `services.yaml` の `ecauth_auth_js_version`（読み込む URL に付くキャッシュ対策の値。
+   `auth-js.json` の `files` の SHA-256 を順につないだ文字列の SHA-256 の先頭 12 桁）
 
 npm で公開した版との一致は、リリース時に `deploy.yml` が `.github/scripts/verify-auth-js.sh` で確かめ、
 違えばパッケージを作らない。未公開の auth-js を同梱した PR はそのまま CI を通せる。
+
+### 店舗の画面の見た目は、auth-js の部品だけで組む
+
+店舗のデザインは店ごとに違う。`Resource/template/front/` には色や寸法を書かず（`style` 属性と
+`<style>` は `BundledAuthJsTest` が落とす）、`ecauth-auth.css` のクラス（`ecauth-ui-*`）と
+`EcAuth.ui` で組む。部品の一覧と決まりは auth-js の README と CLAUDE.md にある。
+
+- 本体テーマのクラス（`ec-blockBtn--action` など）を借りない。独自テーマの店舗で無装飾になり、
+  標準テーマでは店舗の主ボタンより目立つ
+- 文章は `<p>` ではなく `<div>` に入れる。テーマの `p` への指定を受けないため
+- 部品の囲み（`.ecauth-ui`）ごとに `EcAuth.ui.applyTone()` を呼ぶ。本体のログイン画面は
+  `.ec-login__actions` が白い文字色を持ち、背景は明るいので、継承するだけだと文字が見えない
+- 要素の ID は EcAuth リポジトリのプラグイン結合 E2E が使っている。変えるときは E2E も直す
+- 差し込む位置は `EcAuth.ui.place()` で決める。店舗がテンプレートに
+  `<div data-ecauth-slot="login"></div>`（会員登録の完了画面は `entry-complete`）を置けば、そこに出る
 
 ### external_id は `member:{member_id}`、表示名は `user_name`（EcAuthDocs#110）
 

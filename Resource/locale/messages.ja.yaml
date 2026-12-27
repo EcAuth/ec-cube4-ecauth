@@ -119,6 +119,7 @@ ecauth_login43.admin.callback.user_not_found: 対応する管理者アカウン�
 # 店舗: ログイン画面
 ecauth_login43.front.login.button: パスキーでログイン
 ecauth_login43.front.login.processing: 認証しています
+ecauth_login43.front.login.or: または
 ecauth_login43.front.login.hint: パスキーは、ログイン後にマイページの「パスキー」から登録できます。
 ecauth_login43.front.login.error: パスキーでログインできませんでした。もう一度お試しいただくか、パスワードでログインしてください。
 # NotAllowedError は、キャンセルと「使えるパスキーが無い」の両方で起き、区別できない。
@@ -138,6 +139,8 @@ ecauth_login43.front.mypage.never_used: まだ使っていません
 ecauth_login43.front.mypage.unknown_device: 名前のないパスキー
 ecauth_login43.front.mypage.delete: 削除
 ecauth_login43.front.mypage.delete.confirm: このパスキーを削除しますか？削除すると、このパスキーではログインできなくなります。
+ecauth_login43.front.mypage.delete.submit: 削除する
+ecauth_login43.front.mypage.delete.cancel: やめる
 ecauth_login43.front.mypage.delete.success: パスキーを削除しました。
 ecauth_login43.front.mypage.delete.error: パスキーを削除できませんでした。時間をおいてお試しください。
 ecauth_login43.front.mypage.add: パスキーを追加
@@ -165,6 +168,7 @@ ecauth_login43.admin.customer.activation_link_renewed: メールアドレスを�
 ecauth_login43.front.entry.label: パスキー
 ecauth_login43.front.entry.checkbox: パスワードを決めずに、パスキーで登録する
 ecauth_login43.front.entry.hint: 指紋・顔認証や端末の画面ロックでログインします。お送りする確認メールのリンクを開いた後に、パスキーを作成します。
+ecauth_login43.front.entry.no_password: パスワードは設定しません。ログインにはパスキーを使います。
 ecauth_login43.front.entry.confirm: パスワードを決めずに登録します。確認メールのリンクを開いた後に、パスキーを作成してください。
 ecauth_login43.front.entry.create.title: パスキーの作成
 ecauth_login43.front.entry.create.description: パスキーを作成すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードを決めずに登録した方は、ここで作成してください。
@@ -179,6 +183,7 @@ ecauth_login43.front.entry.create.expired: パスキーを作成できる時間�
 ecauth_login43.front.entry.create.error: パスキーを作成できませんでした。会員登録は完了しています。
 
 # 店舗: 共通
+ecauth_login43.front.processing: 処理しています
 ecauth_login43.front.cancelled: 操作を中止しました。もう一度お試しください。
 ecauth_login43.front.too_many_requests: 操作の回数が多すぎます。しばらく待ってからお試しください。
 ecauth_login43.front.payment_required: 現在、新しいパスキーのご利用を受け付けていません。パスワードでログインしてください。
