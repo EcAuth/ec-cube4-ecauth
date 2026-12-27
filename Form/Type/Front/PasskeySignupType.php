@@ -17,11 +17,21 @@ class PasskeySignupType extends AbstractType
 {
     public const NAME = 'ecauth_passkey_signup';
 
+    /** @var string */
+    private $assetVersion;
+
+    public function __construct(string $ecauth_auth_js_version)
+    {
+        $this->assetVersion = $ecauth_auth_js_version;
+    }
+
     /**
      * サーバーで作ったパスワードを画面に出さない。確認画面は、入力された値を hidden で持つため。
      */
     public function buildView(FormView $view, FormInterface $form, array $options): void
     {
+        // フォームのテーマからは、画面のテンプレートに渡した値が見えない
+        $view->vars['ecauth_asset_version'] = $this->assetVersion;
         if ($form->getData() !== true || !isset($view->parent->children['plain_password'])) {
             return;
         }

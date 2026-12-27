@@ -11,22 +11,42 @@ class BundledAuthJsTest extends TestCase
 {
     private const ROOT = __DIR__.'/../../';
 
-    public function testBundledFileMatchesManifest(): void
+    public function testBundledFilesMatchManifest(): void
     {
-        $manifest = $this->manifest();
+        $files = $this->manifest()['files'];
 
-        self::assertSame($manifest['sha256'], hash_file('sha256', self::ROOT.$manifest['file']));
+        self::assertSame(
+            ['ecauth-auth.umd.js', 'ecauth-auth.css'],
+            array_column($files, 'dist'),
+        );
+        foreach ($files as $file) {
+            self::assertSame($file['sha256'], hash_file('sha256', self::ROOT.$file['file']), $file['file']);
+        }
     }
 
     public function testCacheBusterMatchesManifest(): void
     {
         $manifest = $this->manifest();
         $services = (string) file_get_contents(self::ROOT.'Resource/config/services.yaml');
+        $hash = hash('sha256', implode('', array_column($manifest['files'], 'sha256')));
 
         self::assertStringContainsString(
-            sprintf("ecauth_auth_js_version: '%s-%s'", $manifest['version'], substr($manifest['sha256'], 0, 12)),
+            sprintf("ecauth_auth_js_version: '%s-%s'", $manifest['version'], substr($hash, 0, 12)),
             $services,
         );
+    }
+
+    /**
+     * 店舗の画面は、同梱したスタイルシートの部品だけで組む。色や寸法をテンプレートに直接書くと、
+     * 店舗のデザインに合わせて上書きできない。
+     */
+    public function testFrontTemplatesDoNotStyleInline(): void
+    {
+        foreach ((array) glob(self::ROOT.'Resource/template/front/*.twig') as $template) {
+            $source = (string) file_get_contents((string) $template);
+            self::assertDoesNotMatchRegularExpression('/\sstyle="/', $source, (string) $template);
+            self::assertStringNotContainsString('<style', $source, (string) $template);
+        }
     }
 
     public function testTemplatesDoNotLoadFromCdn(): void
@@ -37,7 +57,7 @@ class BundledAuthJsTest extends TestCase
     }
 
     /**
-     * @return array<string, string>
+     * @return array{package: string, version: string, commit: string, files: array<int, array{file: string, dist: string, sha256: string}>}
      */
     private function manifest(): array
     {
