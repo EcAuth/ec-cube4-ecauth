@@ -18,6 +18,9 @@ use Symfony\Component\Security\Http\Event\LoginSuccessEvent;
  * 出す。ログインのたびに出すと、ログイン中の端末を触られただけでパスキーを足される時間が
  * 毎回できてしまう。
  *
+ * このイベントは remember-me の Cookie だけでのログインでも発火するので、パスワードを
+ * 確かめたログインに絞る（PasswordLogin）。
+ *
  * グローバルに登録したリスナーは全ファイアウォールで呼ばれるので、customer で絞る
  * （AdminPasswordLoginListener の docblock を参照）。
  */
@@ -65,6 +68,7 @@ class PasskeySetupPromptListener implements EventSubscriberInterface
         }
         $supported = ($request->request->all()[PasskeySetupPrompt::SUPPORT_FIELD] ?? null) === '1';
         if (!$this->prompt->shouldPrompt(
+            PasswordLogin::isVerified($event),
             $supported && $this->customerPasskeyService->isAvailable(),
             $supported,
             (string) $Customer->getEcauthSubject() !== '',

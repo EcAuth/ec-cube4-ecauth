@@ -18,22 +18,23 @@ class PasskeySetupPromptTest extends TestCase
     /**
      * @dataProvider cases
      */
-    public function testShouldPrompt(bool $expected, bool $available, bool $supported, bool $linked, bool $postponed): void
+    public function testShouldPrompt(bool $expected, bool $passwordVerified, bool $available, bool $supported, bool $linked, bool $postponed): void
     {
-        self::assertSame($expected, (new PasskeySetupPrompt())->shouldPrompt($available, $supported, $linked, $postponed));
+        self::assertSame($expected, (new PasskeySetupPrompt())->shouldPrompt($passwordVerified, $available, $supported, $linked, $postponed));
     }
 
     /**
-     * @return array<string, array{bool, bool, bool, bool, bool}>
+     * @return array<string, array{bool, bool, bool, bool, bool, bool}>
      */
     public static function cases(): array
     {
         return [
-            'パスキーを持たない会員が、対応したブラウザでログインした' => [true, true, true, false, false],
-            'お客様用の接続設定が済んでいない' => [false, false, true, false, false],
-            '対応していないブラウザ、購入手続きのログイン、パスキーでのログイン' => [false, true, false, false, false],
-            'パスキーを作ったことがある' => [false, true, true, true, false],
-            '「今はしない」を選んでから 30 日が過ぎていない' => [false, true, true, false, true],
+            'パスキーを持たない会員が、対応したブラウザでログインした' => [true, true, true, true, false, false],
+            'remember-me の Cookie だけでログインした' => [false, false, true, true, false, false],
+            'お客様用の接続設定が済んでいない' => [false, true, false, true, false, false],
+            '対応していないブラウザ、購入手続きのログイン、パスキーでのログイン' => [false, true, true, false, false, false],
+            'パスキーを作ったことがある' => [false, true, true, true, true, false],
+            '「今はしない」を選んでから 30 日が過ぎていない' => [false, true, true, true, false, true],
         ];
     }
 

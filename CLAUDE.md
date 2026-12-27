@@ -366,6 +366,9 @@ Client Secret を送ってしまう。
   呼ばない。パスキーをすべて消した会員は空に戻らないので、案内は出ない
 - 「今はしない」は Cookie（30 日）に持つ。2 系と揃えるため、DB には持たない
 - リスナーは全ファイアウォールで呼ばれるので、`customer` で絞る
+- `LoginSuccessEvent` は remember-me の Cookie だけでのログインでも発火する。パスワードの入力を
+  本人確認とみなすので、`Security/PasswordLogin` でパスワードを確かめたログインに絞る。絞らないと、
+  Cookie を持つだけの人が会員にパスキーを足せる
 
 ### 店舗に画面を足すときは `dtb_page` に登録する
 
@@ -389,8 +392,8 @@ CDN は使わない。`Resource/assets/` は、本体の `PluginService::copyAss
 1. `Resource/assets/js/ecauth-auth.umd.js`（auth-js の `dist/` からコピー）
 2. `Resource/assets/css/ecauth-auth.css`（同上。0.3.0 から）
 3. `Resource/auth-js.json`（版、元のコミット、ファイルごとの SHA-256）
-4. `services.yaml` の `ecauth_auth_js_version`（読み込む URL に付くキャッシュ対策の値。
-   `auth-js.json` の `files` の SHA-256 を順につないだ文字列の SHA-256 の先頭 12 桁）
+4. `services.yaml` の `parameters` の `ecauth_auth_js_version`（読み込む URL に付くキャッシュ対策の値。
+   `{version}-{ハッシュの先頭 12 桁}`。ハッシュは `auth-js.json` の `files` の SHA-256 を順につないだ文字列の SHA-256）
 
 npm で公開した版との一致は、リリース時に `deploy.yml` が `.github/scripts/verify-auth-js.sh` で確かめ、
 違えばパッケージを作らない。未公開の auth-js を同梱した PR はそのまま CI を通せる。

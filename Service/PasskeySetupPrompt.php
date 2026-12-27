@@ -28,14 +28,15 @@ class PasskeySetupPrompt
     private const SESSION_KEY = 'ecauth_customer_passkey_setup_target';
 
     /**
+     * @param bool $passwordVerified このログインで、パスワードを確かめた
      * @param bool $available お客様用の接続設定が済んでいる
      * @param bool $supported ログイン画面のスクリプトが、対応しているブラウザだと知らせてきた
      * @param bool $linked 会員が EcAuth に紐付いている（パスキーを作ったことがある）
      * @param bool $postponed 「今はしない」を選んでから 30 日が過ぎていない
      */
-    public function shouldPrompt(bool $available, bool $supported, bool $linked, bool $postponed): bool
+    public function shouldPrompt(bool $passwordVerified, bool $available, bool $supported, bool $linked, bool $postponed): bool
     {
-        return $available && $supported && !$linked && !$postponed;
+        return $passwordVerified && $available && $supported && !$linked && !$postponed;
     }
 
     /**
