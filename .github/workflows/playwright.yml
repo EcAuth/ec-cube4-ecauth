@@ -138,6 +138,26 @@ jobs:
           CLIENT_SECRET: ${{ env.STAGING_CLIENT_SECRET }}
           RP_ID: localhost
 
+      # 導入ガイド（ec-auth.io/guide/）に載せる管理画面の画像。他の spec が終わってから撮る
+      # （設定を保存するので、先に動かすと他の spec の前提を変えてしまう）。
+      # 画像には実際の接続情報を写さない（spec 側で見本の値に差し替える）。
+      - name: Take guide screenshots
+        run: pnpm exec playwright test Tests/specs/guide_screenshots.spec.ts --reporter=list
+        env:
+          GUIDE_SHOTS: '1'
+          BASE_URL: https://localhost:8081
+          ECAUTH_BASE_URL: https://ecauth-staging-${{ env.STAGING_WEB_APP_SUFFIX }}.azurewebsites.net
+          CLIENT_ID: ${{ env.STAGING_CLIENT_ID }}
+          CLIENT_SECRET: ${{ env.STAGING_CLIENT_SECRET }}
+
+      - name: Upload guide screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: guide-screenshots
+          path: guide-screenshots/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Dump dtb_member on failure
         if: failure()
         run: |
