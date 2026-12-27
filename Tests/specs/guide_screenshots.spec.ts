@@ -42,7 +42,10 @@ test.describe.serial('導入ガイドのスクリーンショット', () => {
   test('ログイン画面', async ({ page }) => {
     await page.goto(`${ADMIN_URL}/login`);
     await expect(page.locator('#ecauth-passkey-login')).toBeVisible();
-    await page.screenshot({ path: path.join(OUT, 'eccube4-admin-login.png') });
+    // ページ全体だと余白が大きいので、ログインの枠だけを撮る
+    await page.locator('.bg-white', { has: page.locator('#form1') }).screenshot({
+      path: path.join(OUT, 'eccube4-admin-login.png'),
+    });
   });
 
   test('EcAuth 設定', async ({ page }) => {
@@ -67,6 +70,8 @@ test.describe.serial('導入ガイドのスクリーンショット', () => {
     await page.fill('input[name="config[client_id]"]', SAMPLE_CLIENT_ID);
     await page.fill('input[name="config[front_client_id]"]', SAMPLE_FRONT_CLIENT_ID);
     await page.locator('input[name="config[front_client_id]"]').blur();
+    // 画面下に固定される「戻る / 登録」の帯と Symfony のツールバーが、撮る要素に重なる
+    await page.addStyleTag({ content: '.c-conversionArea, .sf-toolbar { display: none !important; }' });
 
     await card(page, 'EcAuth 接続設定').screenshot({ path: path.join(OUT, 'eccube4-config-admin.png') });
     await page.locator('#ecauth-front-settings').screenshot({ path: path.join(OUT, 'eccube4-config-front.png') });
