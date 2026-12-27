@@ -22,6 +22,11 @@ class PluginManager extends AbstractPluginManager
         'ecauth_customer_passkey_setup' => ['MYページ/パスキーの設定', 'EcAuthLogin43/Resource/template/front/mypage_passkey_setup'],
     ];
 
+    /**
+     * 1.1.1 の後に設定のテーブル（Entity\Config）へ足した列
+     */
+    private const CONFIG_COLUMNS = ['front_client_id', 'front_client_secret', 'front_subject_client_id'];
+
     public function enable(array $meta, ContainerInterface $container)
     {
         $this->createConfig($container);
@@ -30,6 +35,7 @@ class PluginManager extends AbstractPluginManager
 
     public function update(array $meta, ContainerInterface $container)
     {
+        $this->addConfigColumns($container);
         $this->createPages($container);
     }
 
@@ -46,6 +52,24 @@ class PluginManager extends AbstractPluginManager
             }
         }
         $entityManager->flush();
+    }
+
+    /**
+     * 本体は、更新前の Config クラスを読み込んだままスキーマを更新するので、列が足されない。
+     * 列が無いままだと、更新した直後から店舗の画面が 500 になる。
+     */
+    private function addConfigColumns(ContainerInterface $container)
+    {
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = $container->get('doctrine')->getManager();
+        $connection = $entityManager->getConnection();
+        $existing = array_map(
+            static fn ($column) => strtolower($column->getName()),
+            $connection->createSchemaManager()->listTableColumns('plg_ecauth_login43_config'),
+        );
+        foreach (array_diff(self::CONFIG_COLUMNS, $existing) as $name) {
+            $connection->executeStatement("ALTER TABLE plg_ecauth_login43_config ADD {$name} VARCHAR(255) DEFAULT NULL");
+        }
     }
 
     private function createPages(ContainerInterface $container)
