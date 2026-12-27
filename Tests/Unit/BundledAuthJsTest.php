@@ -34,6 +34,9 @@ class BundledAuthJsTest extends TestCase
             sprintf("ecauth_auth_js_version: '%s-%s'", $manifest['version'], substr($hash, 0, 12)),
             $services,
         );
+        // 値を書くのは parameters の 1 か所だけにする。2 か所にあると、片方の直し忘れに気付けない
+        self::assertSame(1, substr_count($services, $manifest['version'].'-'));
+        self::assertStringContainsString("\$ecauth_auth_js_version: '%ecauth_auth_js_version%'", $services);
     }
 
     /**

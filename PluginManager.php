@@ -12,18 +12,25 @@ use Psr\Container\ContainerInterface;
 
 class PluginManager extends AbstractPluginManager
 {
-    /** マイページのパスキー画面のルート名 */
-    private const PASSKEY_PAGE_ROUTE = 'ecauth_customer_passkey';
+    /**
+     * 本体のページとして登録する、店舗の画面。ルート名 => [ページ名, テンプレート]
+     *
+     * 登録しないとレイアウトが決まらず、ヘッダーもフッターも出ない（4.2 では表示に失敗する）。
+     */
+    private const PAGES = [
+        'ecauth_customer_passkey' => ['MYページ/パスキー', 'EcAuthLogin43/Resource/template/front/mypage_passkey'],
+        'ecauth_customer_passkey_setup' => ['MYページ/パスキーの設定', 'EcAuthLogin43/Resource/template/front/mypage_passkey_setup'],
+    ];
 
     public function enable(array $meta, ContainerInterface $container)
     {
         $this->createConfig($container);
-        $this->createPasskeyPage($container);
+        $this->createPages($container);
     }
 
     public function update(array $meta, ContainerInterface $container)
     {
-        $this->createPasskeyPage($container);
+        $this->createPages($container);
     }
 
     /**
@@ -32,46 +39,45 @@ class PluginManager extends AbstractPluginManager
     public function uninstall(array $meta, ContainerInterface $container)
     {
         $entityManager = $container->get('doctrine')->getManager();
-        $Page = $entityManager->getRepository(Page::class)->findOneBy(['url' => self::PASSKEY_PAGE_ROUTE]);
-        if ($Page) {
-            $entityManager->remove($Page);
-            $entityManager->flush();
+        foreach (array_keys(self::PAGES) as $route) {
+            $Page = $entityManager->getRepository(Page::class)->findOneBy(['url' => $route]);
+            if ($Page) {
+                $entityManager->remove($Page);
+            }
         }
+        $entityManager->flush();
     }
 
-    /**
-     * マイページのパスキー画面を、本体のページとして登録する。
-     *
-     * 登録しないとレイアウトが決まらず、ヘッダーもフッターも出ない（4.2 では表示に失敗する）。
-     */
-    private function createPasskeyPage(ContainerInterface $container)
+    private function createPages(ContainerInterface $container)
     {
         /** @var EntityManagerInterface $entityManager */
         $entityManager = $container->get('doctrine')->getManager();
         $pageRepository = $entityManager->getRepository(Page::class);
-        if ($pageRepository->findOneBy(['url' => self::PASSKEY_PAGE_ROUTE])) {
-            return;
-        }
+        foreach (self::PAGES as $route => [$name, $fileName]) {
+            if ($pageRepository->findOneBy(['url' => $route])) {
+                continue;
+            }
 
-        $Page = new Page();
-        $Page->setEditType(Page::EDIT_TYPE_DEFAULT);
-        $Page->setName('MYページ/パスキー');
-        $Page->setUrl(self::PASSKEY_PAGE_ROUTE);
-        $Page->setFileName('EcAuthLogin43/Resource/template/front/mypage_passkey');
-        $Page->setMetaRobots('noindex');
-        $entityManager->persist($Page);
-        $entityManager->flush();
+            $Page = new Page();
+            $Page->setEditType(Page::EDIT_TYPE_DEFAULT);
+            $Page->setName($name);
+            $Page->setUrl($route);
+            $Page->setFileName($fileName);
+            $Page->setMetaRobots('noindex');
+            $entityManager->persist($Page);
+            $entityManager->flush();
 
-        foreach ($this->findMypageLayouts($entityManager) as $Layout) {
-            $PageLayout = new PageLayout();
-            $PageLayout->setPage($Page)
-                ->setPageId($Page->getId())
-                ->setLayout($Layout)
-                ->setLayoutId($Layout->getId())
-                ->setSortNo(0);
-            $entityManager->persist($PageLayout);
+            foreach ($this->findMypageLayouts($entityManager) as $Layout) {
+                $PageLayout = new PageLayout();
+                $PageLayout->setPage($Page)
+                    ->setPageId($Page->getId())
+                    ->setLayout($Layout)
+                    ->setLayoutId($Layout->getId())
+                    ->setSortNo(0);
+                $entityManager->persist($PageLayout);
+            }
+            $entityManager->flush();
         }
-        $entityManager->flush();
     }
 
     /**

@@ -43,6 +43,13 @@ ecauth_login43.admin.config.front.tenant_unverified: お客様用 Client ID が�
 ecauth_login43.admin.config.front.client_changed.caution: 別の Client ID に変更すると、会員が登録したパスキーは使えなくなり、登録し直しが必要になります。空にすると会員のパスキーは使えなくなりますが、同じ Client ID に戻せばまた使えます。
 ecauth_login43.admin.config.front.client_changed.confirm: お客様用 Client ID を変更しようとしています。会員が登録したパスキーはすべて使えなくなり、登録し直しが必要になります。よろしいですか？
 ecauth_login43.admin.config.front.client_changed.cleared: お客様用 Client ID が変わったため、会員 %count% 人分のパスキーの紐付けを解除しました。
+ecauth_login43.admin.config.front.icon.title: パスキーのアイコンやバナーを表示する（任意）
+ecauth_login43.admin.config.front.icon.description: ログイン画面に、パスキーのアイコンや「パスキーでログインできます」といったバナーを表示できます。表示しなくても、パスキーは使えます。
+ecauth_login43.admin.config.front.icon.step.get: パスキーのアイコンは FIDO Alliance の商標です。FIDO Alliance のページから、利用規約に同意して入手します。アイコンの色は変えられません。明るい背景には黒、濃い背景には白のファイルを使ってください。
+ecauth_login43.admin.config.front.icon.step.get.link: パスキーのアイコンを入手する（FIDO Alliance）
+ecauth_login43.admin.config.front.icon.step.upload: 「コンテンツ管理 > ファイル管理」を開き、最初に表示されるフォルダー（user_data）に画像をアップロードします。別のフォルダーに置く場合は、次の例のファイル名の前にフォルダー名を足してください。
+ecauth_login43.admin.config.front.icon.step.place: 「コンテンツ管理 > ページ管理」の「MYページ/ログイン」で、表示したい場所に次のように書きます。ファイル名と大きさは、アップロードした画像に合わせてください。
+ecauth_login43.admin.config.front.icon.note: 「パスキーでログイン」のボタンは、この囲みの中の、画像の下に表示されます。囲みを書かない場合は、今までどおり「ログイン」ボタンの下に表示されます。バナーには、店舗で作った画像も使えます。
 ecauth_login43.admin.config.front.customer_activate.title: '警告: 会員登録時の確認メール（仮会員）が無効です'
 ecauth_login43.admin.config.front.customer_activate.notice: 登録されたメールアドレスが本人のものか確かめられないため、お客様用のパスキーを使う場合は有効にしてください。無効のままでは、パスキーだけでの新規会員登録を使えません。
 ecauth_login43.admin.config.front.customer_activate.link: 店舗設定を開く
@@ -160,6 +167,19 @@ ecauth_login43.front.mypage.create.already_registered: この端末のパスキ�
 ecauth_login43.front.mypage.create.conflict: 登録の途中で会員情報が変わりました。もう一度「パスキーを作成」を押してください。
 ecauth_login43.front.mypage.create.reauth_required: ご本人の確認の有効期限が切れました。もう一度確認してください。
 ecauth_login43.front.mypage.create.error: パスキーを追加できませんでした。時間をおいてお試しください。
+
+# 店舗: パスワードでログインした直後の、パスキーの設定の案内
+ecauth_login43.front.setup.title: パスキーを設定して、次からのログインを簡単にしましょう
+ecauth_login43.front.setup.description: パスキーを設定すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードの入力は要りません。
+ecauth_login43.front.setup.submit: パスキーを設定する
+ecauth_login43.front.setup.later: 今はしない
+ecauth_login43.front.setup.hint: 後からでも、マイページの「パスキー」から設定できます。
+ecauth_login43.front.setup.success: パスキーを設定しました。次回から、パスキーでログインできます。
+ecauth_login43.front.setup.continue: 続ける
+ecauth_login43.front.setup.not_supported: このブラウザではパスキーを設定できません。
+ecauth_login43.front.setup.expired: パスキーを設定できる時間が過ぎました。マイページの「パスキー」から設定できます。
+ecauth_login43.front.setup.payment_required: 現在、新しいパスキーのご利用を受け付けていません。
+ecauth_login43.front.setup.error: パスキーを設定できませんでした。時間をおいて、マイページの「パスキー」からお試しください。
 
 # 管理画面: 会員
 ecauth_login43.admin.customer.activation_link_renewed: メールアドレスを変えたため、お送り済みの確認メールのリンクは使えなくなりました。会員一覧の「仮会員メール再送」で、新しいアドレスに送ってください。

@@ -116,6 +116,24 @@
                                     {{ form_errors(form.front_client_secret) }}
                                 </div>
                             </div>
+                            {# アイコンは FIDO Alliance の商標で、利用規約に同意した人が入手するものなので同梱しない。
+                               店舗が自分のテンプレートに置けるよう、手順だけを案内する。 #}
+                            <details class="mt-4" id="ecauth-front-icon-guide">
+                                <summary>{{ 'ecauth_login43.admin.config.front.icon.title'|trans }}</summary>
+                                <div class="mt-3">
+                                    <p class="mb-2">{{ 'ecauth_login43.admin.config.front.icon.description'|trans }}</p>
+                                    <ol class="mb-2">
+                                        <li>{{ 'ecauth_login43.admin.config.front.icon.step.get'|trans }}<br><a href="https://fidoalliance.org/get-the-passkey-icon/" target="_blank" rel="noopener noreferrer">{{ 'ecauth_login43.admin.config.front.icon.step.get.link'|trans }}</a></li>
+                                        <li>{{ 'ecauth_login43.admin.config.front.icon.step.upload'|trans }}</li>
+                                        <li>{{ 'ecauth_login43.admin.config.front.icon.step.place'|trans }}
+{% verbatim %}<pre class="bg-light border rounded p-3 mt-2 mb-0"><code>&lt;div data-ecauth-slot="login"&gt;
+    &lt;img src="{{ asset('passkey.svg', 'user_data') }}" alt="パスキーでログインできます" style="height: 40px;"&gt;
+&lt;/div&gt;</code></pre>{% endverbatim %}
+                                        </li>
+                                    </ol>
+                                    <p class="form-text text-muted mb-0">{{ 'ecauth_login43.admin.config.front.icon.note'|trans }}</p>
+                                </div>
+                            </details>
                         </div>
                     </div>
 
