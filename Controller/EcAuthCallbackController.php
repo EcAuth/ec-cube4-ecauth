@@ -3,30 +3,76 @@
 namespace Plugin\EcAuthLogin40\Controller;
 
 use Eccube\Controller\AbstractController;
+use Plugin\EcAuthLogin40\Security\CustomerLogin;
+use Plugin\EcAuthLogin40\Service\CustomerLoginSession;
+use Plugin\EcAuthLogin40\Service\CustomerPasskeyService;
 use Plugin\EcAuthLogin40\Service\PasskeyAuthService;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Http\Util\TargetPathTrait;
 
 class EcAuthCallbackController extends AbstractController
 {
+    use TargetPathTrait;
+
     /**
      * @var PasskeyAuthService
      */
     private $passkeyAuthService;
 
-    public function __construct(PasskeyAuthService $passkeyAuthService)
-    {
+    /**
+     * @var CustomerPasskeyService
+     */
+    private $customerPasskeyService;
+
+    /**
+     * @var CustomerLoginSession
+     */
+    private $customerLoginSession;
+
+    /**
+     * @var CustomerLogin
+     */
+    private $customerLogin;
+
+    public function __construct(
+        PasskeyAuthService $passkeyAuthService,
+        CustomerPasskeyService $customerPasskeyService,
+        CustomerLoginSession $customerLoginSession,
+        CustomerLogin $customerLogin
+    ) {
         $this->passkeyAuthService = $passkeyAuthService;
+        $this->customerPasskeyService = $customerPasskeyService;
+        $this->customerLoginSession = $customerLoginSession;
+        $this->customerLogin = $customerLogin;
     }
 
     /**
      * EcAuth 認証コールバック（認証不要）
      *
+     * 管理者と会員で共通の URL。state が会員のログインで保存した値と一致すれば会員として、
+     * 管理者のログインで保存した値と一致すれば管理者として扱う。
+     *
      * @Route("/ecauth/callback", name="ecauth_callback", methods={"GET"})
      */
     public function callback(Request $request)
     {
+        $session = $request->getSession();
+        $customerLogin = $this->customerLoginSession->takeCallback($session, (string) $request->query->get('state'));
+        if ($customerLogin !== null) {
+            return $this->completeCustomerLogin($request, $customerLogin);
+        }
+        $adminState = (string) $session->get('ecauth_state');
+        $isAdminCallback = $adminState !== '' && hash_equals($adminState, (string) $request->query->get('state'));
+        if (!$isAdminCallback && $this->customerPasskeyService->isAvailable()) {
+            // 会員が期限切れや再読み込みでここに来たときに、管理画面の URL へ案内しない。
+            // 管理者の処理に渡すと state が消費され、同じブラウザで進行中の管理者のログインも失敗する。
+            return $this->redirectToCustomerLogin($session, CustomerLoginSession::SCREEN_MYPAGE);
+        }
+
         // エラーレスポンスの場合
         $error = $request->query->get('error');
         if ($error !== null) {
@@ -48,7 +94,6 @@ class EcAuthCallbackController extends AbstractController
             return $this->redirectToRoute('admin_login');
         }
 
-        $session = $request->getSession();
         $redirectUri = $this->generateUrl('ecauth_callback', [], UrlGeneratorInterface::ABSOLUTE_URL);
 
         $Member = $this->passkeyAuthService->handleCallback($code, $state, $session, $redirectUri);
@@ -60,5 +105,52 @@ class EcAuthCallbackController extends AbstractController
         }
 
         return $this->redirectToRoute('admin_homepage');
+    }
+
+    /**
+     * @param array{state: string, code_verifier: string, screen: string} $login
+     */
+    private function completeCustomerLogin(Request $request, array $login): Response
+    {
+        $session = $request->getSession();
+        $code = (string) $request->query->get('code');
+        $Customer = $code === '' ? null : $this->customerPasskeyService->resolveCustomer(
+            $code,
+            $this->generateUrl('ecauth_callback', [], UrlGeneratorInterface::ABSOLUTE_URL),
+            $login['code_verifier']
+        );
+        if ($Customer === null) {
+            return $this->redirectToCustomerLogin($session, $login['screen']);
+        }
+
+        // このリクエストは会員のファイアウォールで処理されている
+        $this->customerLogin->login($request, $Customer);
+
+        return $this->redirect($this->resolveCustomerTarget($session, $login['screen']));
+    }
+
+    /**
+     * ログイン後の戻り先。本体のログインフォームと同じ順に決めるが、URL はブラウザから受け取らない。
+     */
+    private function resolveCustomerTarget(SessionInterface $session, string $screen): string
+    {
+        if ($screen === CustomerLoginSession::SCREEN_SHOPPING) {
+            return $this->generateUrl('shopping');
+        }
+
+        // お気に入りの追加などで本体が保存した戻り先
+        $flash = $session->getFlashBag()->get('eccube.login.target.path');
+        // ログインが必要な画面を開いたときに Symfony が保存した戻り先
+        $target = end($flash) ?: $this->getTargetPath($session, CustomerLogin::FIREWALL);
+        $this->removeTargetPath($session, CustomerLogin::FIREWALL);
+
+        return $target ?: $this->generateUrl('homepage');
+    }
+
+    private function redirectToCustomerLogin(SessionInterface $session, string $screen): Response
+    {
+        $session->getFlashBag()->set('ecauth_login40.front.error', 'ecauth_login40.front.login.error');
+
+        return $this->redirectToRoute($screen === CustomerLoginSession::SCREEN_SHOPPING ? 'shopping_login' : 'mypage_login');
     }
 }

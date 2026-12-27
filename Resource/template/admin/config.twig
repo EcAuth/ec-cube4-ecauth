@@ -29,6 +29,14 @@
         <div class="c-contentsArea__cols">
             <div class="c-contentsArea__primaryCol">
                 <div class="c-primaryCol">
+                    {# お客様用の欄は下のほうにあり、そこに置くと見落とすので、画面の一番上に出す。 #}
+                    {% if not customer_activate_enabled %}
+                        <div class="alert alert-warning mb-4" id="ecauth-customer-activate-notice" role="alert">
+                            <p class="font-weight-bold mb-1"><i class="fa fa-exclamation-triangle mr-2"></i>{{ 'ecauth_login40.admin.config.front.customer_activate.title'|trans }}</p>
+                            <p class="mb-2">{{ 'ecauth_login40.admin.config.front.customer_activate.notice'|trans }}</p>
+                            <a href="{{ url('admin_setting_shop') }}">{{ 'ecauth_login40.admin.config.front.customer_activate.link'|trans }}</a>
+                        </div>
+                    {% endif %}
                     <div class="card rounded border-0 mb-4">
                         <div class="card-header"><span>{{ 'ecauth_login40.admin.config.signup.header'|trans }}</span></div>
                         <div class="card-body">
@@ -84,16 +92,55 @@
                         </div>
                     </div>
 
+                    {# お客様用（会員のパスキー）。管理者用とは別の Client なので、欄もカードごと分ける。 #}
+                    <div class="card rounded border-0 mb-4" id="ecauth-front-settings">
+                        <div class="card-header"><span>{{ 'ecauth_login40.admin.config.front.header'|trans }}</span></div>
+                        <div class="card-body">
+                            <p class="mb-3">{{ 'ecauth_login40.admin.config.front.description'|trans }}</p>
+                            <div class="row mb-2">
+                                <div class="col-3">
+                                    <span>{{ 'ecauth_login40.admin.config.front.client_id'|trans }}</span>
+                                </div>
+                                <div class="col">
+                                    {{ form_widget(form.front_client_id, { attr: { 'data-saved': saved_front_subject_client_id } }) }}
+                                    {{ form_errors(form.front_client_id) }}
+                                    <p class="form-text text-muted">{{ 'ecauth_login40.admin.config.front.client_changed.caution'|trans }}</p>
+                                </div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-3">
+                                    <span>{{ 'ecauth_login40.admin.config.front.client_secret'|trans }}</span>
+                                </div>
+                                <div class="col">
+                                    {{ form_widget(form.front_client_secret, { attr: has_front_client_secret ? { placeholder: '••••••••••••••••' } : {} }) }}
+                                    {{ form_errors(form.front_client_secret) }}
+                                </div>
+                            </div>
+                            {# アイコンは FIDO Alliance の商標で、利用規約に同意した人が入手するものなので同梱しない。
+                               店舗が自分のテンプレートに置けるよう、手順だけを案内する。 #}
+                            <details class="mt-4" id="ecauth-front-icon-guide">
+                                <summary>{{ 'ecauth_login40.admin.config.front.icon.title'|trans }}</summary>
+                                <div class="mt-3">
+                                    <p class="mb-2">{{ 'ecauth_login40.admin.config.front.icon.description'|trans }}</p>
+                                    <ol class="mb-2">
+                                        <li>{{ 'ecauth_login40.admin.config.front.icon.step.get'|trans }}<br><a href="https://fidoalliance.org/get-the-passkey-icon/" target="_blank" rel="noopener noreferrer">{{ 'ecauth_login40.admin.config.front.icon.step.get.link'|trans }}</a></li>
+                                        <li>{{ 'ecauth_login40.admin.config.front.icon.step.upload'|trans }}</li>
+                                        <li>{{ 'ecauth_login40.admin.config.front.icon.step.place'|trans }}
+{% verbatim %}<pre class="bg-light border rounded p-3 mt-2 mb-0"><code>&lt;div data-ecauth-slot="login"&gt;
+    &lt;img src="{{ asset('passkey.svg', 'user_data') }}" alt="パスキーでログインできます" style="height: 40px;"&gt;
+&lt;/div&gt;</code></pre>{% endverbatim %}
+                                        </li>
+                                    </ol>
+                                    <p class="form-text text-muted mb-0">{{ 'ecauth_login40.admin.config.front.icon.note'|trans }}</p>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
                     {# 高度な設定の中にエラーがある場合は開いた状態で描画する。
                        折りたたんだままだとエラー文言が見えず、保存されない理由が分からなくなる
                        （EcAuthDocs #101 で EcAuth URL の許可リスト検証を追加したため）。 #}
                     {% set advanced_has_errors = form.ecauth_base_url.vars.errors|length > 0 or form.rp_id.vars.errors|length > 0 %}
-                    {# 属性は data-bs-* ではなく data-* を使うこと。
-                       EC-CUBE 4.0/4.1 の管理画面が読み込むのは Bootstrap 4.3.1 で、
-                       data-bs-* (Bootstrap 5 の名前空間) は認識されない。書き換えると
-                       「クリックしても高度な設定が開かない」という形で壊れる。
-                       同じ理由で余白は ms-/me-/ps- ではなく ml-/mr-/pl- を、
-                       バッジは badge bg-* ではなく badge badge-* を使う。 #}
                     <div class="card rounded border-0 mb-4">
                         <div class="card-header">
                             <button class="btn btn-link p-0 text-decoration-none" type="button" data-toggle="collapse" data-target="#ecauth-advanced-settings" aria-expanded="{{ advanced_has_errors ? 'true' : 'false' }}" aria-controls="ecauth-advanced-settings">
@@ -216,12 +263,23 @@
         // ConfigController が保存前後の client_id を比較して決めるので、JS を経由しない
         // 送信（curl 等）でもサーバー側の判断と食い違わない。
         document.addEventListener('DOMContentLoaded', function () {
-            var input = document.getElementById('{{ form.client_id.vars.id }}');
+            confirmOnChange(
+                '{{ form.client_id.vars.id }}',
+                '{{ 'ecauth_login40.admin.config.tenant_changed.confirm'|trans|e('js') }}'
+            );
+            confirmOnChange(
+                '{{ form.front_client_id.vars.id }}',
+                '{{ 'ecauth_login40.admin.config.front.client_changed.confirm'|trans|e('js') }}',
+                // お客様用は空にして保存しても会員の紐付けを消さない。
+                true
+            );
+        });
+
+        function confirmOnChange(inputId, message, ignoreEmpty) {
+            var input = document.getElementById(inputId);
             if (!input || !input.form) {
                 return;
             }
-
-            var CONFIRM_MESSAGE = '{{ 'ecauth_login40.admin.config.tenant_changed.confirm'|trans|e('js') }}';
 
             input.form.addEventListener('submit', function (event) {
                 var saved = (input.getAttribute('data-saved') || '').trim();
@@ -229,14 +287,14 @@
 
                 // 初回登録（保存済みが空）と、変更なしのときは確認しない。
                 // 判定条件は TenantChangePolicy::hasClientIdChanged() と揃えてある。
-                if (saved === '' || saved === current) {
+                if (event.defaultPrevented || saved === '' || saved === current || (ignoreEmpty && current === '')) {
                     return;
                 }
 
-                if (!window.confirm(CONFIRM_MESSAGE)) {
+                if (!window.confirm(message)) {
                     event.preventDefault();
                 }
             });
-        });
+        }
     </script>
 {% endblock %}

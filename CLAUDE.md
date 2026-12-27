@@ -4,8 +4,8 @@
 
 ## プロジェクト概要
 
-EC-CUBE 4.0/4.1系管理画面向け EcAuth B2Bパスキー認証プラグイン（EcAuthLogin40）。
-EcAuth Identity Provider と連携し、管理画面にパスキー（WebAuthn/FIDO2）認証を追加する。
+EC-CUBE 4.0/4.1系向け EcAuth パスキー認証プラグイン（EcAuthLogin40）。
+EcAuth Identity Provider と連携し、管理画面（B2B）と店舗の会員（B2C）のログインにパスキー（WebAuthn/FIDO2）を追加する。
 
 **このブランチ (`4.0`) は 4.0/4.1 系専用**。4.2/4.3 系は `main` ブランチの EcAuthLogin43
 （`ec-cube/ecauthlogin43`）で、機能は同じだがコードベースは別物として扱う。
@@ -164,20 +164,35 @@ pnpm exec playwright test
 ec-cube4-ecauth/                     # ブランチ 4.0 = EC-CUBE 4.0/4.1 系向け
 ├── composer.json                    # type: eccube-plugin, code: EcAuthLogin40
 │                                    # require は ec-cube/plugin-installer のみに保つこと
-├── PluginManager.php                # enable() でデフォルト Config 作成
+├── PluginManager.php                # 初期設定と、マイページの画面（dtb_page）の登録、更新時の列の追加
 ├── EcAuthLoginEvent.php             # TemplateEvent サブスクライバ
 ├── EcAuthLoginNav.php               # 管理画面ナビゲーション
 ├── Controller/
 │   ├── Admin/
 │   │   ├── ConfigController.php     # プラグイン設定画面
 │   │   └── PasskeyController.php    # パスキー管理画面
-│   ├── EcAuthCallbackController.php # 認証コールバック（認証不要）
+│   ├── Front/
+│   │   ├── CustomerEntryPasskeyController.php # 会員登録の完了画面でのパスキーの作成
+│   │   ├── CustomerPasskeyLoginController.php # 会員のパスキーログイン
+│   │   ├── CustomerPasskeySetupController.php # パスワードでログインした直後の、パスキーの設定の案内
+│   │   └── CustomerPasskeyController.php # マイページのパスキー管理
+│   ├── EcAuthCallbackController.php # 認証コールバック（認証不要。管理者と会員で共通）
 │   └── PasskeyAuthController.php    # パスキー認証/登録 API 中継
+├── Command/
+│   └── SyncCustomersCommand.php     # ecauth:customer:sync（未送信の会員の変更を送る）
+├── EventListener/
+│   ├── CustomerEntryListener.php    # パスワードを決めない会員登録と、メールアドレスの確認の記録
+│   ├── CustomerChangeListener.php   # 会員の退会・削除・メール変更を記録する（onFlush）
+│   ├── CustomerSyncListener.php     # 応答の後に EcAuth へ送る（kernel.terminate）
+│   └── PasskeyRateLimitListener.php # 会員の操作の回数を制限する（kernel.request）
 ├── Entity/
 │   ├── Config.php                   # plg_ecauth_login40_config
+│   ├── CustomerSync.php             # plg_ecauth_login40_customer_sync（送信予定）
+│   ├── CustomerTrait.php            # dtb_customer に ecauth_subject / ecauth_verified_email_hash 追加
 │   └── MemberTrait.php              # dtb_member に ecauth_subject 追加
-├── Form/Type/Admin/
-│   └── ConfigType.php
+├── Form/Type/
+│   ├── Admin/ConfigType.php
+│   └── Front/PasskeySignupType.php  # 会員登録画面の「パスワードを決めずに、パスキーで登録する」
 ├── Http/                            # PSR-18/PSR-17 相当の自前抽象（本体に無いため）
 │   ├── HttpClientInterface.php
 │   ├── HttpClientExceptionInterface.php
@@ -188,12 +203,23 @@ ec-cube4-ecauth/                     # ブランチ 4.0 = EC-CUBE 4.0/4.1 系向
 ├── Repository/
 │   └── ConfigRepository.php
 ├── Security/
-│   └── AdminPasswordLoginListener.php # kernel.request で管理画面のパスワード認証を拒否
+│   ├── AdminPasswordLoginListener.php # kernel.request で管理画面のパスワード認証を拒否
+│   ├── CustomerLogin.php            # 確認済みの会員をログインさせる
+│   ├── PasskeySetupPromptListener.php # パスワードでログインした会員を、パスキーの設定の案内へ進める
+│   └── PasswordLogin.php            # パスワードを確かめたログインかどうかの判定
 ├── Service/
 │   ├── AdminPasswordLoginPolicy.php # パスワード認証を無効化するかの判定
 │   ├── B2BExternalId.php            # register/options に渡す external_id（member:{member_id}）
+│   ├── CustomerLoginSession.php     # 会員のログインの途中経過（セッション）
+│   ├── CustomerPasskeyService.php   # 会員のパスキーのビジネスロジック
+│   ├── CustomerSyncPolicy.php       # 会員の変更を送るかどうかと、送り直す間隔
+│   ├── CustomerSyncSender.php       # 会員の変更を EcAuth に送る
 │   ├── EcAuthApiClient.php          # EcAuth API HTTP クライアント
-│   └── PasskeyAuthService.php       # パスキー認証ビジネスロジック
+│   ├── PasskeyAuthService.php       # 管理者のパスキー認証ビジネスロジック
+│   ├── PasskeyCreationGrant.php     # 本人確認の後にだけ出す、パスキー作成の許可
+│   ├── PasskeyRateLimiter.php       # 操作の回数を cache.app で数える
+│   ├── PasskeySetupPrompt.php       # パスキーの設定を勧めるかどうかの判定
+│   └── UnusablePassword.php         # パスワードを決めない会員に入れる、誰も知らない値
 ├── Resource/
 │   ├── config/services.yaml
 │   ├── locale/messages.ja.yaml
@@ -201,8 +227,11 @@ ec-cube4-ecauth/                     # ブランチ 4.0 = EC-CUBE 4.0/4.1 系向
 │   │   ├── config.twig
 │   │   ├── passkey_list.twig
 │   │   └── login_passkey.twig
-│   └── assets/js/
-│       └── ecauth-auth.umd.js       # @ecauth/auth-js ビルド成果物（gitignore）
+│   ├── template/front/              # ログイン画面のボタン、マイページ、会員登録
+│   ├── auth-js.json                 # 同梱した auth-js の版とハッシュ
+│   └── assets/                      # @ecauth/auth-js のビルド済みファイル（コミットする。後述）
+│       ├── js/ecauth-auth.umd.js
+│       └── css/ecauth-auth.css
 ├── Tests/specs/                     # Playwright E2E テスト
 ├── docker/
 │   └── fix-composer-v1.php          # 検証環境の EC-CUBE 本体を Composer v1 向けに調整
@@ -222,7 +251,11 @@ ec-cube4-ecauth/                     # ブランチ 4.0 = EC-CUBE 4.0/4.1 系向
 | `POST /v1/b2b/passkey/register/verify` | client_id + client_secret | 登録完了 |
 | `GET /v1/b2b/passkey/list` | Bearer Token | 一覧取得 |
 | `DELETE /v1/b2b/passkey/{credentialId}` | Bearer Token | 削除 |
-| `POST /v1/token` | client_id + client_secret | トークン交換 |
+| `POST /v1/token` | client_id + client_secret | トークン交換（管理者・会員） |
+| `POST /v1/b2c/passkey/authenticate/{options,verify}` | client_id（お客様用） | 会員のログイン |
+| `POST /v1/b2c/passkey/register/{options,verify}` | client_id + client_secret（お客様用） | 会員のパスキーの作成 |
+| `POST /v1/b2c/passkey/{list,delete}` | 同上 | 会員のパスキーの一覧と削除 |
+| `POST /v1/b2c/users/{email,delete}` | 同上 | 会員のメールアドレスの変更と退会 |
 
 ## EC-CUBE 4.0/4.1 固有の制約
 
@@ -257,7 +290,12 @@ ec-cube4-ecauth/                     # ブランチ 4.0 = EC-CUBE 4.0/4.1 系向
 | `new UsernamePasswordToken($user, $firewall, $roles)` | `new UsernamePasswordToken($user, null, $firewall, $roles)` | 3.4/4.4 は 4 引数（第 2 が credentials） |
 | `CheckPassportEvent` | `kernel.request`（priority 10） | 新認証システムは Symfony 5.1+ |
 | `%env(default:param:NAME)%` | `parameters: env(NAME)` + `%env(NAME)%` | `default:` プロセッサは Symfony 4.0+ |
-| `eccube.rate_limiter` | （提供しない） | 本体のレート制限機能は 4.2 から |
+| `eccube.rate_limiter` | `Service/PasskeyRateLimiter` + `EventListener/PasskeyRateLimitListener` | 本体のレート制限機能は 4.2 から。会員の操作だけを数える |
+| `LoginSuccessEvent` | `security.interactive_login` + `kernel.response` | 新認証システムは Symfony 5.1+。前者で会員を覚え、後者で行き先を変える |
+| `UserAuthenticatorInterface`（会員のログイン） | `Security/CustomerLogin` | 同上 |
+| `TerminateEvent` / `RequestEvent` | `PostResponseEvent` / `GetResponseEvent` | 新しい名前は Symfony 4.3+ |
+| 会員登録の `plain_password` | `password` | 4.0/4.1 の `EntryType` の項目名 |
+| DBAL の `executeQuery()->fetch*()` / `executeStatement` | `execute()->fetch*()` / `executeUpdate` | 4.0 は DBAL 2.9、4.1 は 2.13 |
 | `eccube:composer:require --from=` | `eccube:plugin:install --path=` | `--from` は 4.2 で追加 |
 | Bootstrap 5（`data-bs-*` / `ms-` / `badge bg-*`） | Bootstrap 4（`data-*` / `ml-` / `badge badge-*`） | 管理画面が読むのは Bootstrap 4.3.1 |
 
@@ -268,6 +306,23 @@ dispatch される）、`EccubeNav`、`AbstractPluginManager`、`AbstractReposit
 （`Container::underscore(code).'_admin_config'`）、`cache.app`(PSR-6)、`%timezone%`。
 `@admin/login.twig` は 4.0 と 4.1 で完全に同一で、`login_frame.twig` に
 `{% block javascript %}` があるため `setSource()` で差し込む手法もそのまま通る。
+
+### 既存のテーブルに列を足したら `PluginManager::update()` でも足す
+
+管理画面のアップロードで更新するとき、本体は同じリクエストの中でファイルを差し替えてスキーマを更新する。
+4.1 はその前にプラグインの Entity を読み込み済みなので、**古い定義のままスキーマを作り、列が足されない**
+（4.1.2-p5 で実測。4.0.6-p5 では足される）。列が無いと、更新した直後から店舗の画面が 500 になる。
+`PluginManager::update()` が足りない列を足しているので、`Entity/Config` に列を足すときは
+`CONFIG_COLUMNS` にも書く。新しいテーブルと、`dtb_customer` などへの trait の列は本体が足す。
+
+更新の確認は、旧版を入れた店舗で管理画面からアップロードして行う。新規導入だけを試しても分からない。
+
+### 会員の操作の回数の制限
+
+`PasskeyRateLimitListener` がルートごとに数える。上限は `services.yaml` の
+`ecauth_login40.rate_limit.*` で、店舗は `app/Customize/Resource/config/services.yaml` で上書きできる
+（本体は Customize をプラグインの後に読む）。README の表と合わせて直す。会員が決まってから数えるので、
+優先度はファイアウォール（8）より後にする。
 
 ### 配布物の取得元と checksum
 
@@ -500,12 +555,133 @@ Organization をまたいでグローバル一意なので、**テスト用テ�
 `confirm()` を挟むが、**確認はあくまで UI 上の保険**で、クリアの判断はサーバー側の
 新旧比較が行う（`curl` 等 JS を経由しない送信でも整合する）。
 
-`dtb_customer` 側は触らない。あちらは B2C の `sub` で、発番するのはプラグインではなく
-EcAuth 側であり、テナントが変われば別の値が降ってきて衝突しないため。
+会員（`dtb_customer.ecauth_subject`）は管理者用の `client_id` では消さない。お客様用の Client に
+属する値なので、**お客様用 Client ID が別のものに変わったとき**に `CustomerSubjectService::clearAll()`
+が一括 UPDATE で消す。比較の相手は `front_client_id` ではなく `front_subject_client_id`
+（紐付けを発行した Client ID）。一時的に空にして同じ ID で戻しても、会員のパスキーを失わないため。
 
 判定条件（初回登録・同値・空白差ではクリアしない等）は EC-CUBE 非依存の
 `Service/TenantChangePolicy` に切り出してある。`phpunit.xml.dist` は EC-CUBE のカーネルを
 起動しないため、コントローラやサービスに直接書くとユニットテストで固定できない。
+
+### 管理者用とお客様用の Client を取り違えない
+
+管理者用（B2B）とお客様用（B2C）は同じテナントの別の Client で、Base URL は共通。
+
+- API を呼ぶときの Client は `ClientPurpose` で指定する。認可コードの交換と ID トークンの検証は
+  `TokenExchangeService::exchange()` が同じ用途で行うので、片方だけを自前で呼ばない
+- 設定画面は、逆の欄への入力を**保存前に**エラーにする（保存すると管理者の紐付けが消えるため）。
+  判定は `FrontClientPolicy`。組織コードが `-front` で終わるサイトの管理者用 Client ID は形だけでは
+  お客様用と区別できないので、client-resolve の `tenant_name` で確かめる
+- お客様用が管理者用と同じ接続先かは、client-resolve の結果どうしを比べる。staging のように
+  解決できない環境では、警告を出して保存する
+
+### コールバックの URL は管理者と会員で共通
+
+`/ecauth/callback` は、`state` が会員のログインで保存した値（`Service/CustomerLoginSession`）と
+一致すれば会員として扱い、それ以外は管理者として扱う。会員用が有効で、管理者のログインの途中でも
+ないときは `mypage_login` に戻す。`admin_login` に転送すると、管理画面の URL を会員に教えてしまう。
+
+### 会員のパスキーは、別の会員の subject に作らせない
+
+EcAuth は、確認済みのメールアドレスが同じユーザーを 1 つにまとめる。そのまま登録すると、
+別の会員としてログインできるパスキーができてしまう。`CustomerPasskeyService` は、パスキーを作る前に
+`options.user.id`（subject）を見て、別の有効な会員が使っていれば止める。退会した会員が
+使っているときだけ、外して付け替える。
+
+### 会員のメールアドレスを確認済みとするのは、確認リンクを開いたときだけ
+
+`FRONT_ENTRY_ACTIVATE_COMPLETE` は、確認メールが無効の店舗でも `/entry` の送信の中で発火する。
+イベントだけで確認済みとすると、他人のメールアドレスで登録した人が、EcAuth でその人のユーザーに
+統合される。`EventListener/CustomerEntryListener` はルートが `entry_activate` のときだけ記録し、
+パスキーを作る許可を出す。
+
+本体は、仮会員のメールアドレスを変えても確認リンク（`secret_key`）を変えない。そのままだと、変える前の
+アドレスの持ち主が、変えた後のアドレスを確認済みにできる。`CustomerChangeListener` がメールアドレスの
+変更と同じ保存でリンクを無効にし、管理者に再送を案内する。お客様用を一度も設定していない店舗では
+リンクを変えないので、設定していない間は確認済みの記録もしない。
+
+会員登録のフォーム（`EntryType`）はマイページの会員情報の変更でも使われる。項目はフォームの型を
+拡張せず、`FRONT_ENTRY_INDEX_INITIALIZE` で足す。本体の確認画面は入力値を hidden で持つので、
+サーバーで作ったパスワードは `PasskeySignupType` が表示の前に消し、送信のたびに作り直す。
+
+確認リンクを開くと、4.0/4.1 はログインした状態になる（4.2.2 以降はならない）。完了画面の
+処理は、ログイン中の会員ではなく、許可に入れた会員 ID を使う。許可はログインしても残るので、別の会員が
+ログインしていれば使わせない。CSRF トークンも会員ごとに変え、別の会員の完了画面からは作らせない。
+
+### 会員の退会・変更は、保存のときに見つけて、確定した後に送る
+
+`EventListener/CustomerChangeListener` が Doctrine の `onFlush` で見つけて
+`plg_ecauth_login40_customer_sync` に記録し、`CustomerSyncListener` が `kernel.terminate` で送る。
+優先度は本体の `TransactionListener`（0）より後にする。確定の前に送ると、変更が取り消された
+ときに、有効な会員のパスキーを消してしまう。会員の状態は送る直前にも確かめる
+（`CustomerSyncPolicy`）。確かめてから送り終えるまでは、会員の行をロックして変更を待たせる。
+
+設定画面のフォームは管理対象の `Config` に入力値を書き込むので、保存を拒否しても値が残る。応答の後に
+動く処理は、`ConnectionSettingsInterface::reload()` で読み直してから使う。省くと、拒否した URL に
+Client Secret を送ってしまう。
+
+### パスキーの設定の案内は、マイページのパスワードログインの直後にだけ出す
+
+`Security/PasskeySetupPromptListener` が `security.interactive_login` でログインした会員を覚え、
+`kernel.response` で、本体が決めた移動先を案内の画面に差し替える。同時に、パスワードを入れた直後であることを本人確認として、パスキーを作る許可
+（`PasskeyCreationGrant`）を出す。**許可は案内を出すときにだけ出す。**ログインのたびに出すと、
+ログイン中の端末を触られただけでパスキーを足せる時間が毎回できる。条件は `Service/PasskeySetupPrompt`
+にあり、`Tests/Unit/PasskeySetupPromptTest.php` が固定している。
+
+- ブラウザが対応しているかはサーバーから分からないので、ログイン画面のスクリプトが、対応している
+  ときだけフォームに `ecauth_passkey_supported` を足す。足すのはマイページのログイン画面だけ。
+  購入手続きの途中のログインとパスキーでのログインには付かないので、案内は出ない
+- パスキーを作ったことがあるかは `dtb_customer.ecauth_subject` で見る。ログインのたびに EcAuth を
+  呼ばない。パスキーをすべて消した会員は空に戻らないので、案内は出ない
+- 「今はしない」は Cookie（30 日）に持つ。2 系と揃えるため、DB には持たない
+- イベントは管理画面のログインでも発火するので、`customer` で絞る
+- `security.interactive_login` は remember-me の Cookie だけでのログインでも発火する。パスワードの入力を
+  本人確認とみなすので、`Security/PasswordLogin` でパスワードを確かめたログインに絞る。絞らないと、
+  Cookie を持つだけの人が会員にパスキーを足せる
+
+### 店舗に画面を足すときは `dtb_page` に登録する
+
+登録しないとレイアウトが決まらない。`PluginManager` が
+有効化と更新のときに登録する。テンプレートは `@EcAuthLogin40/...` ではなく
+`EcAuthLogin40/Resource/template/front/...` で参照する。管理画面のページ管理で編集すると
+`app/template/default/` の下の同じ名前に保存されるので、この名前でないと編集が反映されない。
+
+### 店舗の画面で送信ボタンを使うときは、画面を覆う表示を外す
+
+本体の `function.js` は、送信ボタンを押すと `bg-load-overlay` で画面全体を覆う。`fetch` で送る
+フォームや、`confirm` でキャンセルしたときは画面を移らないので、`loadingOverlay('hide')` を
+呼ばないと何も押せなくなる。
+
+### auth-js は同梱したファイルだけを読み込む
+
+CDN は使わない。`Resource/assets/` は、本体の `PluginService::copyAssets()` が導入時と更新時に
+`html/plugin/EcAuthLogin40/assets/` へ配置する。差し替えるときは次の 4 つを一緒に直す
+（食い違いは `Tests/Unit/BundledAuthJsTest.php` が検出する）。
+
+1. `Resource/assets/js/ecauth-auth.umd.js`（auth-js の `dist/` からコピー）
+2. `Resource/assets/css/ecauth-auth.css`（同上。0.3.0 から）
+3. `Resource/auth-js.json`（版、元のコミット、ファイルごとの SHA-256）
+4. `services.yaml` の `parameters` の `ecauth_auth_js_version`（読み込む URL に付くキャッシュ対策の値。
+   `{version}-{ハッシュの先頭 12 桁}`。ハッシュは `auth-js.json` の `files` の SHA-256 を順につないだ文字列の SHA-256）
+
+npm で公開した版との一致は、リリース時に `deploy.yml` が `.github/scripts/verify-auth-js.sh` で確かめ、
+違えばパッケージを作らない。未公開の auth-js を同梱した PR はそのまま CI を通せる。
+
+### 店舗の画面の見た目は、auth-js の部品だけで組む
+
+店舗のデザインは店ごとに違う。`Resource/template/front/` には色や寸法を書かず（`style` 属性と
+`<style>` は `BundledAuthJsTest` が落とす）、`ecauth-auth.css` のクラス（`ecauth-ui-*`）と
+`EcAuth.ui` で組む。部品の一覧と決まりは auth-js の README と CLAUDE.md にある。
+
+- 本体テーマのクラス（`ec-blockBtn--action` など）を借りない。独自テーマの店舗で無装飾になり、
+  標準テーマでは店舗の主ボタンより目立つ
+- 文章は `<p>` ではなく `<div>` に入れる。テーマの `p` への指定を受けないため
+- 部品の囲み（`.ecauth-ui`）ごとに `EcAuth.ui.applyTone()` を呼ぶ。本体のログイン画面は
+  `.ec-login__actions` が白い文字色を持ち、背景は明るいので、継承するだけだと文字が見えない
+- 要素の ID は EcAuth リポジトリのプラグイン結合 E2E が使っている。変えるときは E2E も直す
+- 差し込む位置は `EcAuth.ui.place()` で決める。店舗がテンプレートに
+  `<div data-ecauth-slot="login"></div>`（会員登録の完了画面は `entry-complete`）を置けば、そこに出る
 
 ### external_id は `member:{member_id}`、表示名は `user_name`（EcAuthDocs#110）
 
@@ -700,7 +876,7 @@ E2E_ADMIN_PASSWORD_LOGIN_DISABLED=1 pnpm exec playwright test Tests/specs/disabl
   なお `UsernamePasswordToken` の引数は Symfony 3.4 / 4.4 では
   `($user, $credentials, $providerKey, $roles)` の 4 引数で、5.4 以降の 3 引数版とは別物。
   資格情報はセッションに serialize されるため、第 2 引数には null を渡している
-- **4.0/4.1 版はパスキー認証オプション取得のレート制限を持たない**。4.2/4.3 版が使う
-  `eccube.rate_limiter` は EC-CUBE 4.2 で入った本体機能で、4.0/4.1 には対応する仕組みが
-  無いため。総当たりへの耐性は EcAuth 側の制限に依存する。ここを塞ぐなら
-  `cache.app` を使った自前のカウンタなどを別途設計すること
+- **会員のログインは `Security/CustomerLogin` だけで行う**。セッション ID を変えてからトークンを置く。
+  こちらは customer firewall の会員なので、上の管理者の制約には当たらない
+- **管理者のパスキー認証オプション取得には回数の制限が無い**。4.2/4.3 版は本体の `eccube.rate_limiter`
+  で制限しているが、4.0/4.1 には無い。`PasskeyRateLimitListener` が数えるのは会員の操作だけ

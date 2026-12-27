@@ -1,0 +1,82 @@
+{% extends 'default_frame.twig' %}
+
+{% set body_class = 'mypage' %}
+
+{# 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。 #}
+{% block stylesheet %}
+<link rel="stylesheet" href="{{ asset('EcAuthLogin40/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_auth_js_version }}">
+{% endblock %}
+
+{% block javascript %}
+<script src="{{ asset('EcAuthLogin40/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_auth_js_version }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var MESSAGES = {
+        cancelled: '{{ 'ecauth_login40.front.cancelled'|trans|e('js') }}',
+        too_many_requests: '{{ 'ecauth_login40.front.too_many_requests'|trans|e('js') }}',
+        payment_required: '{{ 'ecauth_login40.front.setup.payment_required'|trans|e('js') }}',
+        already_registered: '{{ 'ecauth_login40.front.mypage.create.already_registered'|trans|e('js') }}',
+        registration_conflict: '{{ 'ecauth_login40.front.mypage.create.conflict'|trans|e('js') }}',
+        reauthentication_required: '{{ 'ecauth_login40.front.setup.expired'|trans|e('js') }}',
+        error: '{{ 'ecauth_login40.front.setup.error'|trans|e('js') }}'
+    };
+    var NOT_SUPPORTED = '{{ 'ecauth_login40.front.setup.not_supported'|trans|e('js') }}';
+    var PROCESSING = '{{ 'ecauth_login40.front.processing'|trans|e('js') }}';
+    var ui = EcAuth.ui;
+    var root = document.getElementById('ecauth-passkey-setup');
+    var button = document.getElementById('ecauth-passkey-setup-button');
+    var message = document.getElementById('ecauth-passkey-setup-message');
+
+    ui.applyTone(root);
+
+    if (!ui.isSupported()) {
+        // 利用者の操作の失敗ではないので、エラーの色にしない
+        button.hidden = true;
+        ui.showNotice(message, 'info', NOT_SUPPORTED);
+
+        return;
+    }
+    button.addEventListener('click', function() {
+        ui.setBusy(button, true, PROCESSING);
+        ui.hideNotice(message);
+        EcAuth.webauthn.register({
+            optionsUrl: '{{ url('ecauth_customer_passkey_register_options')|e('js') }}',
+            verifyUrl: '{{ url('ecauth_customer_passkey_register_verify')|e('js') }}',
+            csrfToken: '{{ csrf_token('ecauth_customer_passkey')|e('js') }}'
+        }).then(function() {
+            document.getElementById('ecauth-passkey-setup-create').hidden = true;
+            document.getElementById('ecauth-passkey-setup-done').hidden = false;
+        }).catch(function(error) {
+            ui.setBusy(button, false);
+            ui.showNotice(message, 'error', ui.describeError(error, MESSAGES));
+        });
+    });
+});
+</script>
+{% endblock %}
+
+{% block main %}
+    <div class="ec-role">
+        <div id="ecauth-passkey-setup" class="ecauth-ui ecauth-ui-panel">
+            <div id="ecauth-passkey-setup-create">
+                <h1 class="ecauth-ui-title">{{ 'ecauth_login40.front.setup.title'|trans }}</h1>
+                <div class="ecauth-ui-account">{{ app.user.email }}</div>
+                <div class="ecauth-ui-text">{{ 'ecauth_login40.front.setup.description'|trans }}</div>
+                <div class="ecauth-ui-stack">
+                    {# この画面ですることは 1 つなので、このボタンだけは塗りつぶす #}
+                    <button type="button" id="ecauth-passkey-setup-button" class="ecauth-ui-button ecauth-ui-button--block ecauth-ui-button--primary">{{ 'ecauth_login40.front.setup.submit'|trans }}</button>
+                    <div id="ecauth-passkey-setup-message" role="alert" hidden></div>
+                    <form method="post" action="{{ url('ecauth_customer_passkey_setup_later') }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('_token') }}">
+                        <button type="submit" id="ecauth-passkey-setup-later" class="ecauth-ui-button ecauth-ui-button--block">{{ 'ecauth_login40.front.setup.later'|trans }}</button>
+                    </form>
+                </div>
+                <div class="ecauth-ui-hint">{{ 'ecauth_login40.front.setup.hint'|trans }}</div>
+            </div>
+            <div id="ecauth-passkey-setup-done" hidden>
+                <div class="ecauth-ui-notice ecauth-ui-notice--success" role="status">{{ 'ecauth_login40.front.setup.success'|trans }}</div>
+                <a id="ecauth-passkey-setup-continue" class="ecauth-ui-button ecauth-ui-button--block ecauth-ui-button--primary" href="{{ url('ecauth_customer_passkey_setup_done') }}">{{ 'ecauth_login40.front.setup.continue'|trans }}</a>
+            </div>
+        </div>
+    </div>
+{% endblock %}

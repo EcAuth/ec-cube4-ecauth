@@ -1,0 +1,89 @@
+{#
+ # ページの末尾に出力し、JavaScript でログインフォームのボタンの下へ移す。
+ # 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。
+ #}
+<link rel="stylesheet" href="{{ asset('EcAuthLogin40/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_auth_js_version }}">
+<div id="ecauth-customer-login" class="ecauth-ui" hidden>
+    <div class="ecauth-ui-divider">{{ 'ecauth_login40.front.login.or'|trans }}</div>
+    <button type="button" id="ecauth-customer-login-button" class="ecauth-ui-button ecauth-ui-button--block">{{ 'ecauth_login40.front.login.button'|trans }}</button>
+    <div id="ecauth-customer-login-hint" class="ecauth-ui-hint">{{ 'ecauth_login40.front.login.hint'|trans }}</div>
+</div>
+<div id="ecauth-customer-login-status" class="ecauth-ui">
+    {% set has_error = app.session.flashBag.has('ecauth_login40.front.error') %}
+    <div id="ecauth-customer-login-message" class="ecauth-ui-notice ecauth-ui-notice--error" role="alert"{% if not has_error %} hidden{% endif %}>
+        {%- for message in app.session.flashBag.get('ecauth_login40.front.error') %}{{ message|trans }}{% endfor -%}
+    </div>
+</div>
+<script src="{{ asset('EcAuthLogin40/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_auth_js_version }}"></script>
+<script>
+(function() {
+    var MESSAGES = {
+        error: '{{ 'ecauth_login40.front.login.error'|trans|e('js') }}',
+        cancelled: '{{ 'ecauth_login40.front.login.cancelled'|trans|e('js') }}',
+        unknown_credential: '{{ 'ecauth_login40.front.login.unknown_credential'|trans|e('js') }}',
+        b2b_credential: '{{ 'ecauth_login40.front.login.b2b_credential'|trans|e('js') }}',
+        too_many_requests: '{{ 'ecauth_login40.front.too_many_requests'|trans|e('js') }}',
+        payment_required: '{{ 'ecauth_login40.front.payment_required'|trans|e('js') }}'
+    };
+    var PROCESSING = '{{ 'ecauth_login40.front.login.processing'|trans|e('js') }}';
+    var ui = EcAuth.ui;
+    var container = document.getElementById('ecauth-customer-login');
+    var status = document.getElementById('ecauth-customer-login-status');
+    var button = document.getElementById('ecauth-customer-login-button');
+    var message = document.getElementById('ecauth-customer-login-message');
+
+    // 店舗がテンプレートに置いた目印があればそこへ、無ければログインボタンの下へ移す。
+    // どちらも無い店舗では、ページの末尾に出したままにする。
+    var input = document.querySelector('input[name="login_email"]');
+    var form = input ? input.form : null;
+    var submit = form ? form.querySelector('button[type="submit"], input[type="submit"]') : null;
+    ui.place(container, {
+        slot: 'login',
+        anchors: [{ target: submit ? submit.parentNode : null, position: 'append' }, { target: form, position: 'append' }]
+    });
+    ui.place(status, { anchors: [{ target: container }] });
+
+    if (!ui.isSupported()) {
+        return;
+    }
+    ui.applyTone(container);
+    container.hidden = false;
+
+    {% if ecauth_login_screen == 'mypage' %}
+    // パスワードでログインした後に、パスキーの設定を勧めてよいブラウザだと知らせる
+    // （Service/PasskeySetupPrompt）。購入手続きの途中のログインでは勧めない。
+    if (form) {
+        var supported = document.createElement('input');
+        supported.type = 'hidden';
+        supported.name = 'ecauth_passkey_supported';
+        supported.value = '1';
+        form.appendChild(supported);
+    }
+    {% endif %}
+
+    // ブラウザの「戻る」で開き直したときに、押せないまま残さない
+    window.addEventListener('pageshow', function() {
+        ui.setBusy(button, false);
+    });
+
+    button.addEventListener('click', function() {
+        ui.setBusy(button, true, PROCESSING);
+        ui.hideNotice(message);
+
+        EcAuth.webauthn.authenticate({
+            optionsUrl: '{{ url('ecauth_customer_passkey_login_options', { screen: ecauth_login_screen })|e('js') }}',
+            verifyUrl: '{{ url('ecauth_customer_passkey_login_verify')|e('js') }}',
+            csrfToken: '{{ csrf_token('ecauth_customer_passkey')|e('js') }}'
+        }).then(function(result) {
+            window.location.href = result.redirect_url;
+        }).catch(function(error) {
+            ui.setBusy(button, false);
+            if (error.code === 'unknown_credential') {
+                // EcAuth に無いパスキーだけを、端末の候補から外してもらう
+                EcAuth.webauthn.signalUnknownCredential({ rpId: error.rpId, credentialId: error.credentialId });
+            }
+            ui.showNotice(message, 'error', ui.describeError(error, MESSAGES));
+        });
+    });
+})();
+</script>

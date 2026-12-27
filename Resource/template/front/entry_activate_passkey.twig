@@ -1,0 +1,71 @@
+{#
+ # 会員登録の完了画面。ページの末尾に出力し、JavaScript で完了の文の下へ移す。
+ # 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。
+ #}
+<link rel="stylesheet" href="{{ asset('EcAuthLogin40/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_auth_js_version }}">
+<div id="ecauth-entry-passkey" class="ecauth-ui ecauth-ui-panel">
+    <div id="ecauth-entry-passkey-create">
+        <h2 class="ecauth-ui-title">{{ 'ecauth_login40.front.entry.create.title'|trans }}</h2>
+        <div class="ecauth-ui-text">{{ 'ecauth_login40.front.entry.create.description'|trans }}</div>
+        <button type="button" id="ecauth-entry-passkey-button" class="ecauth-ui-button ecauth-ui-button--block" hidden>{{ 'ecauth_login40.front.mypage.create.submit'|trans }}</button>
+        <div id="ecauth-entry-passkey-message" role="alert" hidden></div>
+        <div id="ecauth-entry-passkey-forgot" class="ecauth-ui-hint">{{ 'ecauth_login40.front.entry.create.forgot'|trans }}<br><a class="ecauth-ui-link" href="{{ url('forgot') }}">{{ 'ecauth_login40.front.entry.create.forgot.link'|trans }}</a></div>
+    </div>
+    <div id="ecauth-entry-passkey-done" hidden>
+        <div class="ecauth-ui-notice ecauth-ui-notice--success" role="status">{{ 'ecauth_login40.front.entry.create.success'|trans }}</div>
+        {% if is_granted('ROLE_USER') %}
+            <a class="ecauth-ui-button ecauth-ui-button--block" href="{{ url('mypage') }}">{{ 'ecauth_login40.front.entry.create.mypage'|trans }}</a>
+        {% else %}
+            <a class="ecauth-ui-button ecauth-ui-button--block" href="{{ url('mypage_login') }}">{{ 'ecauth_login40.front.entry.create.login'|trans }}</a>
+        {% endif %}
+    </div>
+</div>
+<script src="{{ asset('EcAuthLogin40/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_auth_js_version }}"></script>
+<script>
+(function() {
+    var MESSAGES = {
+        cancelled: '{{ 'ecauth_login40.front.cancelled'|trans|e('js') }}',
+        too_many_requests: '{{ 'ecauth_login40.front.too_many_requests'|trans|e('js') }}',
+        payment_required: '{{ 'ecauth_login40.front.entry.create.payment_required'|trans|e('js') }}',
+        already_registered: '{{ 'ecauth_login40.front.mypage.create.already_registered'|trans|e('js') }}',
+        registration_conflict: '{{ 'ecauth_login40.front.mypage.create.conflict'|trans|e('js') }}',
+        grant_expired: '{{ 'ecauth_login40.front.entry.create.expired'|trans|e('js') }}',
+        error: '{{ 'ecauth_login40.front.entry.create.error'|trans|e('js') }}'
+    };
+    var NOT_SUPPORTED = '{{ 'ecauth_login40.front.entry.create.not_supported'|trans|e('js') }}';
+    var PROCESSING = '{{ 'ecauth_login40.front.processing'|trans|e('js') }}';
+    var ui = EcAuth.ui;
+    var container = document.getElementById('ecauth-entry-passkey');
+    var button = document.getElementById('ecauth-entry-passkey-button');
+    var message = document.getElementById('ecauth-entry-passkey-message');
+
+    ui.place(container, {
+        slot: 'entry-complete',
+        anchors: [{ target: '.ec-registerCompleteRole .ec-off3Grid' }, { target: '.ec-registerCompleteRole', position: 'append' }]
+    });
+    ui.applyTone(container);
+
+    if (!ui.isSupported()) {
+        // 利用者の操作の失敗ではないので、エラーの色にしない
+        ui.showNotice(message, 'info', NOT_SUPPORTED);
+
+        return;
+    }
+    button.hidden = false;
+    button.addEventListener('click', function() {
+        ui.setBusy(button, true, PROCESSING);
+        ui.hideNotice(message);
+        EcAuth.webauthn.register({
+            optionsUrl: '{{ url('ecauth_customer_passkey_entry_options')|e('js') }}',
+            verifyUrl: '{{ url('ecauth_customer_passkey_entry_verify')|e('js') }}',
+            csrfToken: '{{ csrf_token(ecauth_entry_csrf_token_id)|e('js') }}'
+        }).then(function() {
+            document.getElementById('ecauth-entry-passkey-create').hidden = true;
+            document.getElementById('ecauth-entry-passkey-done').hidden = false;
+        }).catch(function(error) {
+            ui.setBusy(button, false);
+            ui.showNotice(message, 'error', ui.describeError(error, MESSAGES));
+        });
+    });
+})();
+</script>

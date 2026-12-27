@@ -50,6 +50,32 @@ class Config
     private $rp_id;
 
     /**
+     * @var string|null
+     *
+     * お客様用（会員のパスキー）の Client ID。未設定なら店舗画面には何も出さない。
+     *
+     * @ORM\Column(name="front_client_id", type="string", length=255, nullable=true)
+     */
+    private $front_client_id;
+
+    /**
+     * @var string|null
+     *
+     * @ORM\Column(name="front_client_secret", type="string", length=255, nullable=true)
+     */
+    private $front_client_secret;
+
+    /**
+     * @var string|null
+     *
+     * dtb_customer.ecauth_subject を発行した Client ID。お客様用の設定を一時的に空にして
+     * 同じ ID で戻したときに、会員の紐付けを消さないために front_client_id と分けて持つ。
+     *
+     * @ORM\Column(name="front_subject_client_id", type="string", length=255, nullable=true)
+     */
+    private $front_subject_client_id;
+
+    /**
      * @return int
      */
     public function getId()
@@ -133,6 +159,66 @@ class Config
     public function setRpId($rp_id)
     {
         $this->rp_id = $rp_id;
+
+        return $this;
+    }
+
+    /**
+     * @return string|null
+     */
+    public function getFrontClientId()
+    {
+        return $this->front_client_id;
+    }
+
+    /**
+     * @param string|null $front_client_id
+     *
+     * @return $this
+     */
+    public function setFrontClientId($front_client_id)
+    {
+        $this->front_client_id = $front_client_id;
+
+        return $this;
+    }
+
+    /**
+     * @return string|null
+     */
+    public function getFrontClientSecret()
+    {
+        return $this->front_client_secret;
+    }
+
+    /**
+     * @param string|null $front_client_secret
+     *
+     * @return $this
+     */
+    public function setFrontClientSecret($front_client_secret)
+    {
+        $this->front_client_secret = $front_client_secret;
+
+        return $this;
+    }
+
+    /**
+     * @return string|null
+     */
+    public function getFrontSubjectClientId()
+    {
+        return $this->front_subject_client_id;
+    }
+
+    /**
+     * @param string|null $front_subject_client_id
+     *
+     * @return $this
+     */
+    public function setFrontSubjectClientId($front_subject_client_id)
+    {
+        $this->front_subject_client_id = $front_subject_client_id;
 
         return $this;
     }
