@@ -16,6 +16,7 @@
                     <input type="hidden" name="{{ full_name }}" value="1">
                 </dd>
             </dl>
+            <script src="{{ asset('EcAuthLogin43/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_asset_version }}"></script>
             <script>
             (function() {
                 // 決めていないパスワードを「********」と表示しない
@@ -23,6 +24,12 @@
                 var row = password && password.closest('dl');
                 if (row) {
                     row.hidden = true;
+                    // 店舗のテーマの display 指定に負けないように隠す
+                    row.style.setProperty('display', 'none', 'important');
+                }
+                // 文字色が背景に対して読めない店舗では、読める色に替える。読み込めなくても欄は使える
+                if (window.EcAuth) {
+                    EcAuth.ui.applyTone(document.querySelector('#ecauth-entry-passkey .ecauth-ui'));
                 }
             })();
             </script>
@@ -43,6 +50,7 @@
                 </div>
             </dd>
         </dl>
+        <script src="{{ asset('EcAuthLogin43/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_asset_version }}"></script>
         <script>
         (function() {
             var row = document.getElementById('ecauth-entry-passkey');
@@ -52,23 +60,38 @@
             var passwordRow = password && password.closest('dl');
             if (!passwordRow || location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
                 checkbox.checked = false;
+                setHidden(row, true);
 
                 return;
             }
             // 選んでからパスワードを入力するかが決まるので、パスワード欄の前に置く
             passwordRow.parentNode.insertBefore(row, passwordRow);
-            row.hidden = false;
+            setHidden(row, false);
+            // 文字色が背景に対して読めない店舗では、読める色に替える。読み込めなくても欄は使える
+            if (window.EcAuth) {
+                EcAuth.ui.applyTone(row.querySelector('.ecauth-ui'));
+            }
             checkbox.addEventListener('change', toggle);
             // ブラウザの「戻る」で開き直すと、チェックの状態だけが後から戻る
             window.addEventListener('pageshow', toggle);
             toggle();
 
             function toggle() {
-                passwordRow.hidden = checkbox.checked;
+                setHidden(passwordRow, checkbox.checked);
                 note.hidden = !checkbox.checked;
                 passwordRow.querySelectorAll('input').forEach(function(input) {
                     input.disabled = checkbox.checked;
                 });
+            }
+
+            // 本体や店舗のテーマの display 指定に負けないように隠す。この行は .ecauth-ui の外にある
+            function setHidden(element, hidden) {
+                element.hidden = hidden;
+                if (hidden) {
+                    element.style.setProperty('display', 'none', 'important');
+                } else {
+                    element.style.removeProperty('display');
+                }
             }
         })();
         </script>

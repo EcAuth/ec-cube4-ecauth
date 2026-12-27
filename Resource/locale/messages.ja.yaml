@@ -47,7 +47,7 @@ ecauth_login43.admin.config.front.icon.title: パスキーのアイコンやバ�
 ecauth_login43.admin.config.front.icon.description: ログイン画面に、パスキーのアイコンや「パスキーでログインできます」といったバナーを表示できます。表示しなくても、パスキーは使えます。
 ecauth_login43.admin.config.front.icon.step.get: パスキーのアイコンは FIDO Alliance の商標です。FIDO Alliance のページから、利用規約に同意して入手します。アイコンの色は変えられません。明るい背景には黒、濃い背景には白のファイルを使ってください。
 ecauth_login43.admin.config.front.icon.step.get.link: パスキーのアイコンを入手する（FIDO Alliance）
-ecauth_login43.admin.config.front.icon.step.upload: 「コンテンツ管理 > ファイル管理」で、画像をアップロードします。
+ecauth_login43.admin.config.front.icon.step.upload: 「コンテンツ管理 > ファイル管理」を開き、最初に表示されるフォルダー（user_data）に画像をアップロードします。別のフォルダーに置く場合は、次の例のファイル名の前にフォルダー名を足してください。
 ecauth_login43.admin.config.front.icon.step.place: 「コンテンツ管理 > ページ管理」の「MYページ/ログイン」で、表示したい場所に次のように書きます。ファイル名と大きさは、アップロードした画像に合わせてください。
 ecauth_login43.admin.config.front.icon.note: 「パスキーでログイン」のボタンは、この囲みの中の、画像の下に表示されます。囲みを書かない場合は、今までどおり「ログイン」ボタンの下に表示されます。バナーには、店舗で作った画像も使えます。
 ecauth_login43.admin.config.front.customer_activate.title: '警告: 会員登録時の確認メール（仮会員）が無効です'
