@@ -148,6 +148,7 @@ ec-cube4-ecauth/
 │   ├── Front/
 │   │   ├── CustomerEntryPasskeyController.php # 会員登録の完了画面でのパスキーの作成
 │   │   ├── CustomerPasskeyLoginController.php # 会員のパスキーログイン
+│   │   ├── CustomerPasskeySetupController.php # パスワードでログインした直後の、パスキーの設定の案内
 │   │   └── CustomerPasskeyController.php # マイページのパスキー管理
 │   ├── EcAuthCallbackController.php # 認証コールバック（認証不要。管理者と会員で共通）
 │   └── PasskeyAuthController.php    # パスキー認証/登録 API 中継
@@ -169,7 +170,8 @@ ec-cube4-ecauth/
 │   └── ConfigRepository.php
 ├── Security/
 │   ├── AdminPasswordLoginListener.php # 管理画面のパスワード認証を拒否する
-│   └── CustomerPasskeyAuthenticator.php # 確認済みの会員を本体の仕組みでログインさせる
+│   ├── CustomerPasskeyAuthenticator.php # 確認済みの会員を本体の仕組みでログインさせる
+│   └── PasskeySetupPromptListener.php # パスワードでログインした会員を、パスキーの設定の案内へ進める
 ├── Service/
 │   ├── AdminPasswordLoginPolicy.php # パスワード認証を無効化するかの判定
 │   ├── B2BExternalId.php            # register/options に渡す external_id（member:{member_id}）
@@ -180,6 +182,7 @@ ec-cube4-ecauth/
 │   ├── EcAuthApiClient.php          # EcAuth API HTTP クライアント
 │   ├── PasskeyAuthService.php       # 管理者のパスキー認証ビジネスロジック
 │   ├── PasskeyCreationGrant.php     # 本人確認の後にだけ出す、パスキー作成の許可
+│   ├── PasskeySetupPrompt.php       # パスキーの設定を勧めるかどうかの判定
 │   └── UnusablePassword.php         # パスワードを決めない会員に入れる、誰も知らない値
 ├── Resource/
 │   ├── config/services.yaml
@@ -347,6 +350,22 @@ EcAuth は、確認済みのメールアドレスが同じユーザーを 1 つ�
 設定画面のフォームは管理対象の `Config` に入力値を書き込むので、保存を拒否しても値が残る。応答の後に
 動く処理は、`ConnectionSettingsInterface::reload()` で読み直してから使う。省くと、拒否した URL に
 Client Secret を送ってしまう。
+
+### パスキーの設定の案内は、マイページのパスワードログインの直後にだけ出す
+
+`Security/PasskeySetupPromptListener` が `LoginSuccessEvent` で、本体が決めた移動先を案内の画面に
+差し替える。同時に、パスワードを入れた直後であることを本人確認として、パスキーを作る許可
+（`PasskeyCreationGrant`）を出す。**許可は案内を出すときにだけ出す。**ログインのたびに出すと、
+ログイン中の端末を触られただけでパスキーを足せる時間が毎回できる。条件は `Service/PasskeySetupPrompt`
+にあり、`Tests/Unit/PasskeySetupPromptTest.php` が固定している。
+
+- ブラウザが対応しているかはサーバーから分からないので、ログイン画面のスクリプトが、対応している
+  ときだけフォームに `ecauth_passkey_supported` を足す。足すのはマイページのログイン画面だけ。
+  購入手続きの途中のログインとパスキーでのログインには付かないので、案内は出ない
+- パスキーを作ったことがあるかは `dtb_customer.ecauth_subject` で見る。ログインのたびに EcAuth を
+  呼ばない。パスキーをすべて消した会員は空に戻らないので、案内は出ない
+- 「今はしない」は Cookie（30 日）に持つ。2 系と揃えるため、DB には持たない
+- リスナーは全ファイアウォールで呼ばれるので、`customer` で絞る
 
 ### 店舗に画面を足すときは `dtb_page` に登録する
 

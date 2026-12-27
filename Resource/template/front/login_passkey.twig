@@ -49,6 +49,18 @@
     ui.applyTone(container);
     container.hidden = false;
 
+    {% if ecauth_login_screen == 'mypage' %}
+    // パスワードでログインした後に、パスキーの設定を勧めてよいブラウザだと知らせる
+    // （Service/PasskeySetupPrompt）。購入手続きの途中のログインでは勧めない。
+    if (form) {
+        var supported = document.createElement('input');
+        supported.type = 'hidden';
+        supported.name = 'ecauth_passkey_supported';
+        supported.value = '1';
+        form.appendChild(supported);
+    }
+    {% endif %}
+
     // ブラウザの「戻る」で開き直したときに、押せないまま残さない
     window.addEventListener('pageshow', function() {
         ui.setBusy(button, false);
