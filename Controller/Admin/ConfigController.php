@@ -93,6 +93,13 @@ class ConfigController extends AbstractController
     protected $mypageUrl;
 
     /**
+     * 導入ガイド (ec-auth.io) の URL。services.yaml の環境変数 ECAUTH_GUIDE_URL で決まる。
+     *
+     * @var string
+     */
+    protected $guideUrl;
+
+    /**
      * client-resolve の結果。1 回の保存で同じ Client ID を何度も問い合わせないために持つ。
      *
      * @var array<string, array<string, mixed>>
@@ -111,7 +118,8 @@ class ConfigController extends AbstractController
         AdminPasswordLoginPolicy $adminPasswordLoginPolicy,
         TranslatorInterface $translator,
         string $signupUrl,
-        string $mypageUrl
+        string $mypageUrl,
+        string $guideUrl
     ) {
         $this->configRepository = $configRepository;
         $this->clientResolveService = $clientResolveService;
@@ -125,6 +133,7 @@ class ConfigController extends AbstractController
         $this->translator = $translator;
         $this->signupUrl = $signupUrl;
         $this->mypageUrl = $mypageUrl;
+        $this->guideUrl = $guideUrl;
     }
 
     /**
@@ -505,6 +514,7 @@ class ConfigController extends AbstractController
             'has_front_client_secret' => (string) $saved->getFrontClientSecret() !== '',
             'signup_url' => $this->signupUrl,
             'mypage_url' => $this->mypageUrl,
+            'guide_url' => $this->guideUrl,
             'saved_client_id' => (string) $saved->getClientId(),
             'saved_front_subject_client_id' => (string) $saved->getFrontSubjectClientId(),
             // 確認メールが無効だと、会員のメールアドレスが本人のものか分からず、
