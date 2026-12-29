@@ -36,7 +36,7 @@ const card = (page: Page, header: string) =>
   });
 
 test.describe.serial('導入ガイドのスクリーンショット', () => {
-  test.skip(!process.env.GUIDE_SHOTS, 'GUIDE_SHOTS=1 のときだけ撮る');
+  test.skip(process.env.GUIDE_SHOTS !== '1', 'GUIDE_SHOTS=1 のときだけ撮る');
   test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
 
   test('ログイン画面', async ({ page }) => {
