@@ -3,6 +3,8 @@ ecauth_login40.admin.config.title: EcAuth 設定
 ecauth_login40.admin.config.sub_title: プラグイン設定
 ecauth_login40.admin.config.signup.header: Client ID / Client Secret の取得方法
 ecauth_login40.admin.config.signup.intro: 本プラグインのご利用には、EcAuth が発行する Client ID と Client Secret が必要です。まだお持ちでない場合は、以下の手順で取得してください。管理者 5 ユーザーまで無料でご利用いただけます。
+ecauth_login40.admin.config.guide.description: 申し込みからパスキーの登録までの手順は、導入ガイドで説明しています。
+ecauth_login40.admin.config.guide.link: 導入ガイドを開く
 ecauth_login40.admin.config.signup.first_time.header: はじめて EcAuth をご利用の場合
 ecauth_login40.admin.config.signup.first_time.step1: 下の「EcAuth に申し込む」ボタンから申込フォームを開き、メールアドレスとサイトの情報を入力します。
 ecauth_login40.admin.config.signup.first_time.step2: 入力したメールアドレス宛に確認メールが届きます。メール内のリンクを開くと、EcAuth のアカウントが作成されます。
@@ -33,6 +35,7 @@ ecauth_login40.admin.config.purpose.admin_in_front: これは管理者用の Cli
 ecauth_login40.admin.config.purpose.unverified: 管理者用 Client ID が管理者用のものか確認できませんでした。お客様用の Client ID を入力していないか確認してください。
 ecauth_login40.admin.config.front.header: お客様用の接続設定
 ecauth_login40.admin.config.front.description: ショップの会員がパスキーでログインできるようにする設定です。EcAuth のマイページで、お客様用の Client ID と Client Secret を確認して入力してください。使わない場合は空のままで構いません。
+ecauth_login40.admin.config.front.guide.description: 設定の手順と、お客様に配るパスキーの設定方法の案内は、導入ガイドにあります。
 ecauth_login40.admin.config.front.client_id: お客様用 Client ID
 ecauth_login40.admin.config.front.client_secret: お客様用 Client Secret
 ecauth_login40.admin.config.front.client_id_required: お客様用 Client ID を入力してください。

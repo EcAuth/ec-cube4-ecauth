@@ -32,6 +32,8 @@ parameters:
     # Hugo 生成の実 URL に合わせて末尾スラッシュ付き (無いと 301 が挟まる)。
     env(ECAUTH_SIGNUP_URL): 'https://ec-auth.io/signup/'
     env(ECAUTH_MYPAGE_URL): 'https://ec-auth.io/mypage/'
+    # 設定画面に表示する導入ガイドの URL デフォルト値。
+    env(ECAUTH_GUIDE_URL): 'https://ec-auth.io/guide/'
     # EcAuth Base URL として許可するホストのリスト（カンマ区切り）。
     # Base URL はトークン交換先かつ JWKS の取得先になるため、設定汚染や
     # client-resolve 応答の改竄で攻撃者のホストに向かないよう許可リストで縛る
@@ -63,6 +65,7 @@ services:
             $discoveryUrl: '%env(ECAUTH_CLIENT_RESOLVE_URL)%'
             $signupUrl: '%env(ECAUTH_SIGNUP_URL)%'
             $mypageUrl: '%env(ECAUTH_MYPAGE_URL)%'
+            $guideUrl: '%env(ECAUTH_GUIDE_URL)%'
             $allowedHosts: '%env(ECAUTH_ALLOWED_HOSTS)%'
             $eccubeTimezone: '%timezone%'
             # 翻訳。

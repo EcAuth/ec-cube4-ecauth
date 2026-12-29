@@ -17,6 +17,7 @@ const FLASH_WARNING = '.alert-warning.alert-dismissible';
 // テスト側も同じ解決順にしておく（CI では環境変数未設定なので既定値が使われる）。
 const SIGNUP_URL = process.env.ECAUTH_SIGNUP_URL || 'https://ec-auth.io/signup/';
 const MYPAGE_URL = process.env.ECAUTH_MYPAGE_URL || 'https://ec-auth.io/mypage/';
+const GUIDE_URL = process.env.ECAUTH_GUIDE_URL || 'https://ec-auth.io/guide/';
 
 // EcAuth URL は許可リスト（ECAUTH_ALLOWED_HOSTS、既定は .ec-auth.io）を通るホストしか
 // 保存できない（EcAuthDocs #101）。保存できる例として ec-auth.io のサブドメインを使う。
@@ -86,6 +87,20 @@ test.describe('プラグイン設定画面', () => {
     await expect(mypage).toHaveAttribute('href', MYPAGE_URL);
     await expect(mypage).toHaveAttribute('target', '_blank');
     await expect(mypage).toHaveAttribute('rel', /noopener/);
+  });
+
+  test('導入ガイドへの導線が表示される', async ({ page }) => {
+    await page.goto(`${ADMIN_URL}/ecauth_login40/config`);
+
+    // 申込の前に読めるよう取得方法のカードに、お客様への案内を探す人のためにお客様用のカードにも置く
+    for (const id of ['#ecauth-guide-link', '#ecauth-front-guide-link']) {
+      const guide = page.locator(id);
+      await expect(guide).toBeVisible();
+      await expect(guide).toHaveText('導入ガイドを開く');
+      await expect(guide).toHaveAttribute('href', GUIDE_URL);
+      await expect(guide).toHaveAttribute('target', '_blank');
+      await expect(guide).toHaveAttribute('rel', /noopener/);
+    }
   });
 
   // パスワード認証の無効化は環境変数でしか切り替えられない（管理画面から戻せると、
