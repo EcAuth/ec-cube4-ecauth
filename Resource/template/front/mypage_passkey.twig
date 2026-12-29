@@ -1,0 +1,249 @@
+{% extends 'default_frame.twig' %}
+
+{% set mypageno = 'ecauth_passkey' %}
+
+{% set body_class = 'mypage' %}
+
+{# 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。 #}
+{% block stylesheet %}
+<link rel="stylesheet" href="{{ asset('EcAuthLogin40/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_auth_js_version }}">
+{% endblock %}
+
+{% block javascript %}
+<script src="{{ asset('EcAuthLogin40/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_auth_js_version }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var MESSAGES = {
+        cancelled: '{{ 'ecauth_login40.front.cancelled'|trans|e('js') }}',
+        too_many_requests: '{{ 'ecauth_login40.front.too_many_requests'|trans|e('js') }}',
+        payment_required: '{{ 'ecauth_login40.front.payment_required'|trans|e('js') }}',
+        invalid_password: '{{ 'ecauth_login40.front.mypage.reauth.password.error'|trans|e('js') }}',
+        reauthentication_failed: '{{ 'ecauth_login40.front.mypage.reauth.passkey.error'|trans|e('js') }}',
+        unknown_credential: '{{ 'ecauth_login40.front.mypage.reauth.passkey.error'|trans|e('js') }}',
+        b2b_credential: '{{ 'ecauth_login40.front.mypage.reauth.passkey.error'|trans|e('js') }}',
+        already_registered: '{{ 'ecauth_login40.front.mypage.create.already_registered'|trans|e('js') }}',
+        registration_conflict: '{{ 'ecauth_login40.front.mypage.create.conflict'|trans|e('js') }}',
+        reauthentication_required: '{{ 'ecauth_login40.front.mypage.create.reauth_required'|trans|e('js') }}',
+        error: '{{ 'ecauth_login40.front.mypage.create.error'|trans|e('js') }}'
+    };
+    var NOT_SUPPORTED = '{{ 'ecauth_login40.front.mypage.not_supported'|trans|e('js') }}';
+    var PROCESSING = '{{ 'ecauth_login40.front.processing'|trans|e('js') }}';
+    var CSRF_TOKEN = '{{ csrf_token('ecauth_customer_passkey')|e('js') }}';
+    var ui = EcAuth.ui;
+
+    var root = document.getElementById('ecauth-passkey');
+    var addButton = document.getElementById('ecauth-passkey-add');
+    var steps = document.getElementById('ecauth-passkey-steps');
+    var reauthStep = document.getElementById('ecauth-passkey-reauth');
+    var createStep = document.getElementById('ecauth-passkey-create');
+    var passwordForm = document.getElementById('ecauth-passkey-password-form');
+    var passwordInput = document.getElementById('ecauth-passkey-password');
+    var reauthButton = document.getElementById('ecauth-passkey-reauth-button');
+    var createButton = document.getElementById('ecauth-passkey-create-button');
+    var message = document.getElementById('ecauth-passkey-message');
+
+    ui.applyTone(root);
+
+    // 削除は、その行の中で確かめてから送る
+    document.querySelectorAll('.ecauth-passkey-delete').forEach(function(form) {
+        var confirmed = false;
+        form.addEventListener('submit', function(event) {
+            if (confirmed) {
+                return;
+            }
+            event.preventDefault();
+            hideOverlay();
+            ui.confirm(form.parentNode.querySelector('.ecauth-ui-confirm')).then(function(answer) {
+                if (answer) {
+                    confirmed = true;
+                    form.submit();
+                }
+            });
+        });
+    });
+
+    if (!ui.isSupported()) {
+        // 利用者の操作の失敗ではないので、エラーの色にしない
+        ui.showNotice(message, 'info', NOT_SUPPORTED);
+
+        return;
+    }
+    addButton.hidden = false;
+    addButton.addEventListener('click', function() {
+        showStep(reauthStep);
+        passwordInput.focus();
+    });
+
+    passwordForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+        run(passwordForm.querySelector('button'), function() {
+            return fetch('{{ url('ecauth_customer_passkey_verify_password')|e('js') }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF_TOKEN },
+                body: JSON.stringify({ password: passwordInput.value })
+            }).then(function(response) {
+                return response.json().catch(function() { return {}; }).then(function(body) {
+                    if (body.success !== true) {
+                        throw { status: response.status, code: body.error };
+                    }
+                    passwordInput.value = '';
+                    showStep(createStep);
+                });
+            });
+        });
+    });
+
+    if (reauthButton) {
+        reauthButton.addEventListener('click', function() {
+            run(reauthButton, function() {
+                return EcAuth.webauthn.authenticate({
+                    optionsUrl: '{{ url('ecauth_customer_passkey_reauth_options')|e('js') }}',
+                    verifyUrl: '{{ url('ecauth_customer_passkey_reauth_verify')|e('js') }}',
+                    csrfToken: CSRF_TOKEN
+                }).then(function() {
+                    showStep(createStep);
+                });
+            });
+        });
+    }
+
+    // 本人確認の直後に自動で作成を始めない。ブラウザによっては、ボタンを押した操作の中で
+    // 呼ばないと作成のダイアログが出ないため。
+    createButton.addEventListener('click', function() {
+        run(createButton, function() {
+            return EcAuth.webauthn.register({
+                optionsUrl: '{{ url('ecauth_customer_passkey_register_options')|e('js') }}',
+                verifyUrl: '{{ url('ecauth_customer_passkey_register_verify')|e('js') }}',
+                csrfToken: CSRF_TOKEN
+            }).then(function() {
+                window.location.reload();
+            });
+        });
+    });
+
+    function run(button, action) {
+        ui.setBusy(button, true, PROCESSING);
+        ui.hideNotice(message);
+        action().catch(function(error) {
+            if (error.code === 'reauthentication_required') {
+                showStep(reauthStep);
+            }
+            ui.showNotice(message, 'error', ui.describeError(error, MESSAGES));
+        }).then(function() {
+            ui.setBusy(button, false);
+            hideOverlay();
+        });
+    }
+
+    // 本体の function.js は、送信ボタンを押すと画面全体を覆う。画面を移らないときは外す。
+    function hideOverlay() {
+        if (typeof window.loadingOverlay === 'function') {
+            window.loadingOverlay('hide');
+        }
+    }
+
+    function showStep(step) {
+        addButton.hidden = true;
+        steps.hidden = false;
+        reauthStep.hidden = step !== reauthStep;
+        createStep.hidden = step !== createStep;
+        [reauthStep, createStep].forEach(function(element, index) {
+            if (element === step) {
+                steps.children[index].setAttribute('aria-current', 'step');
+            } else {
+                steps.children[index].removeAttribute('aria-current');
+            }
+        });
+        ui.hideNotice(message);
+    }
+});
+</script>
+{% endblock %}
+
+{% block main %}
+    <div class="ec-layoutRole__main">
+        <div class="ec-mypageRole">
+            <div class="ec-pageHeader">
+                <h1>{{ 'front.mypage.title'|trans }}/{{ 'ecauth_login40.front.mypage.title'|trans }}</h1>
+            </div>
+            {{ include('Mypage/navi.twig') }}
+        </div>
+        <div class="ec-mypageRole">
+            <div class="ec-off1Grid">
+                <div id="ecauth-passkey" class="ec-off1Grid__cell ecauth-passkey ecauth-ui">
+                    {% for flash in app.session.flashBag.get('ecauth_login40.front.success') %}
+                        <div id="ecauth-passkey-success" class="ecauth-ui-notice ecauth-ui-notice--success" role="status">{{ flash|trans }}</div>
+                    {% endfor %}
+                    {% for flash in app.session.flashBag.get('ecauth_login40.front.error') %}
+                        <div class="ecauth-ui-notice ecauth-ui-notice--error" role="alert">{{ flash|trans }}</div>
+                    {% endfor %}
+
+                    <div class="ecauth-ui-text">{{ 'ecauth_login40.front.mypage.description'|trans }}</div>
+
+                    {% if passkeys is null %}
+                        <div class="ecauth-ui-notice ecauth-ui-notice--error">{{ 'ecauth_login40.front.mypage.list_error'|trans }}</div>
+                    {% elseif passkeys is empty %}
+                        <div class="ecauth-ui-text">{{ 'ecauth_login40.front.mypage.empty'|trans }}</div>
+                    {% else %}
+                        <ul id="ecauth-passkey-list" class="ecauth-ui-list">
+                            {% for passkey in passkeys %}
+                                <li class="ecauth-ui-item">
+                                    <div class="ecauth-ui-item-body">
+                                        <div class="ecauth-ui-item-name">{{ passkey.device_name|default('ecauth_login40.front.mypage.unknown_device'|trans) }}</div>
+                                        <div class="ecauth-ui-item-meta">{{ 'ecauth_login40.front.mypage.created_at'|trans({ '%date%': passkey.created_at|date('Y/m/d H:i', eccube_timezone) }) }}</div>
+                                        <div class="ecauth-ui-item-meta">
+                                            {%- if passkey.last_used_at|default(null) -%}
+                                                {{ 'ecauth_login40.front.mypage.last_used_at'|trans({ '%date%': passkey.last_used_at|date('Y/m/d H:i', eccube_timezone) }) }}
+                                            {%- else -%}
+                                                {{ 'ecauth_login40.front.mypage.never_used'|trans }}
+                                            {%- endif -%}
+                                        </div>
+                                    </div>
+                                    <form method="post" class="ecauth-passkey-delete" action="{{ url('ecauth_customer_passkey_delete', { credentialId: passkey.credential_id }) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('_token') }}">
+                                        <button type="submit" class="ecauth-ui-button">{{ 'ecauth_login40.front.mypage.delete'|trans }}</button>
+                                    </form>
+                                    <div class="ecauth-ui-confirm" role="group" aria-label="{{ 'ecauth_login40.front.mypage.delete'|trans }}" hidden>
+                                        <div>{{ 'ecauth_login40.front.mypage.delete.confirm'|trans }}</div>
+                                        <div class="ecauth-ui-actions">
+                                            <button type="button" class="ecauth-ui-button" data-ecauth-confirm>{{ 'ecauth_login40.front.mypage.delete.submit'|trans }}</button>
+                                            <button type="button" class="ecauth-ui-button" data-ecauth-cancel>{{ 'ecauth_login40.front.mypage.delete.cancel'|trans }}</button>
+                                        </div>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
+                    <button type="button" id="ecauth-passkey-add" class="ecauth-ui-button ecauth-ui-button--block" hidden>{{ 'ecauth_login40.front.mypage.add'|trans }}</button>
+
+                    <ol id="ecauth-passkey-steps" class="ecauth-ui-steps" hidden>
+                        <li class="ecauth-ui-step">{{ 'ecauth_login40.front.mypage.reauth.title'|trans }}</li>
+                        <li class="ecauth-ui-step">{{ 'ecauth_login40.front.mypage.create.title'|trans }}</li>
+                    </ol>
+
+                    <div id="ecauth-passkey-reauth" hidden>
+                        <div class="ecauth-ui-text">{{ 'ecauth_login40.front.mypage.reauth.description'|trans }}</div>
+                        {% if passkeys %}
+                            <button type="button" id="ecauth-passkey-reauth-button" class="ecauth-ui-button ecauth-ui-button--block">{{ 'ecauth_login40.front.mypage.reauth.passkey.submit'|trans }}</button>
+                            <div class="ecauth-ui-divider">{{ 'ecauth_login40.front.login.or'|trans }}</div>
+                        {% endif %}
+                        <form id="ecauth-passkey-password-form">
+                            <input type="hidden" value="{{ app.user.email }}" autocomplete="username">
+                            <label class="ecauth-ui-label" for="ecauth-passkey-password">{{ 'ecauth_login40.front.mypage.reauth.password'|trans }}</label>
+                            <input type="password" id="ecauth-passkey-password" class="ecauth-ui-input" autocomplete="current-password" required>
+                            <button type="submit" class="ecauth-ui-button ecauth-ui-button--block">{{ 'ecauth_login40.front.mypage.reauth.password.submit'|trans }}</button>
+                        </form>
+                    </div>
+
+                    <div id="ecauth-passkey-create" hidden>
+                        <div class="ecauth-ui-text">{{ 'ecauth_login40.front.mypage.create.description'|trans }}</div>
+                        <button type="button" id="ecauth-passkey-create-button" class="ecauth-ui-button ecauth-ui-button--block">{{ 'ecauth_login40.front.mypage.create.submit'|trans }}</button>
+                    </div>
+
+                    <div id="ecauth-passkey-message" role="alert" hidden></div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

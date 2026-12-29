@@ -1,5 +1,19 @@
 parameters:
-    ecauth_auth_js_version: 'latest'
+    # 同梱した auth-js の「版-ハッシュの先頭 12 桁」。読み込む URL に付け、ファイルを
+    # 差し替えたあとに古いものがブラウザのキャッシュから使われないようにする。
+    # ハッシュは、Resource/auth-js.json の files の sha256 を順につないだ文字列の SHA-256。
+    # 差し替えるときは Resource/auth-js.json と一緒に直す（BundledAuthJsTest が食い違いを検出する）。
+    ecauth_auth_js_version: '0.3.0-6196343ee15e'
+
+    # 会員のパスキーの操作の上限。interval（秒）の間に limit 回まで。ログインしていれば会員ごと、
+    # していなければ IP アドレスごとに数える（EventListener/PasskeyRateLimitListener）。
+    # 店舗は app/Customize/Resource/config/services.yaml に同じ名前で書けば上書きできる（README 参照）。
+    ecauth_login40.rate_limit.login: { limit: 10, interval: 60 }
+    ecauth_login40.rate_limit.reauth: { limit: 10, interval: 60 }
+    # ログイン中の端末を触った人に、パスワードを総当たりさせない。
+    ecauth_login40.rate_limit.verify_password: { limit: 10, interval: 1800 }
+    ecauth_login40.rate_limit.register: { limit: 10, interval: 60 }
+    ecauth_login40.rate_limit.entry: { limit: 10, interval: 60 }
 
     # 環境変数の既定値は `env(名前)` 形式のパラメータで与える。
     #
@@ -118,7 +132,52 @@ services:
     Plugin\EcAuthLogin40\Http\StreamFactoryInterface:
         alias: Plugin\EcAuthLogin40\Http\GuzzleClient
 
-# 4.2/4.3 版にあった eccube.rate_limiter (パスキー認証オプション取得の IP 単位レート制限) は
-# ここには無い。あの設定は EC-CUBE 4.2 で入った本体機能で、4.0/4.1 には対応するコードが
-# 存在せず、書くとコンテナのコンパイルで未知の設定として弾かれる。
-# 4.0/4.1 版はプラグイン側でのレート制限を持たない、というのが現状の仕様。
+    # 接続設定の読み取り元。
+    Plugin\EcAuthLogin40\Service\ConnectionSettingsInterface:
+        alias: Plugin\EcAuthLogin40\Service\ConfigConnectionSettings
+
+    # 会員の変更を送るときだけ、待ち時間を短くする。応答を返した後に動くが、PHP の動かし方に
+    # よっては、終わるまでブラウザの接続が閉じないため。
+    ecauth_login40.sync_guzzle:
+        class: GuzzleHttp\Client
+        arguments:
+            - { timeout: 5, connect_timeout: 3, http_errors: false }
+    ecauth_login40.sync_http_client:
+        class: Plugin\EcAuthLogin40\Http\GuzzleClient
+        arguments:
+            $client: '@ecauth_login40.sync_guzzle'
+    ecauth_login40.sync_api_client:
+        class: Plugin\EcAuthLogin40\Service\EcAuthApiClient
+        autowire: true
+        arguments:
+            $httpClient: '@ecauth_login40.sync_http_client'
+    Plugin\EcAuthLogin40\Service\CustomerSyncSender:
+        autowire: true
+        autoconfigure: true
+        arguments:
+            $apiClient: '@ecauth_login40.sync_api_client'
+    Plugin\EcAuthLogin40\EventListener\CustomerSyncListener:
+        autowire: true
+        autoconfigure: true
+        arguments:
+            $cache: '@cache.app'
+    Plugin\EcAuthLogin40\EventListener\CustomerChangeListener:
+        tags:
+            - { name: doctrine.event_listener, event: onFlush }
+
+    # 操作の回数の制限。本体のレート制限（eccube.rate_limiter）は 4.2 からなので自前で数える。
+    Plugin\EcAuthLogin40\Service\PasskeyRateLimiter:
+        arguments:
+            $cache: '@cache.app'
+    Plugin\EcAuthLogin40\EventListener\PasskeyRateLimitListener:
+        autowire: true
+        autoconfigure: true
+        arguments:
+            $limits:
+                ecauth_customer_passkey_login_options: '%ecauth_login40.rate_limit.login%'
+                ecauth_customer_passkey_reauth_options: '%ecauth_login40.rate_limit.reauth%'
+                ecauth_customer_passkey_verify_password: '%ecauth_login40.rate_limit.verify_password%'
+                ecauth_customer_passkey_register_options: '%ecauth_login40.rate_limit.register%'
+                ecauth_customer_passkey_entry_options: '%ecauth_login40.rate_limit.entry%'
+
+# 管理者のパスキー認証オプション取得には、4.2/4.3 版にある IP 単位の制限が無い。

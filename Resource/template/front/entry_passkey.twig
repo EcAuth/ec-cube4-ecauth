@@ -1,0 +1,99 @@
+{#
+ # 会員登録の入力画面と確認画面に出す項目。本体のどちらのテンプレートからも form_row で呼ばれる。
+ # 見た目は同梱した ecauth-auth.css の部品で組む。色や寸法をここに書かない。
+ #}
+{% block ecauth_passkey_signup_row %}
+    {% set password_id = form.parent.password.first.vars.id %}
+    {% if app.request.get('mode') == 'confirm' and form.parent.vars.valid %}
+        {% if checked %}
+            <dl id="ecauth-entry-passkey">
+                <dt><label class="ec-label">{{ 'ecauth_login40.front.entry.label'|trans }}</label></dt>
+                <dd>
+                    <link rel="stylesheet" href="{{ asset('EcAuthLogin40/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_asset_version }}">
+                    <div class="ecauth-ui">
+                        <div class="ecauth-ui-text">{{ 'ecauth_login40.front.entry.confirm'|trans }}</div>
+                    </div>
+                    <input type="hidden" name="{{ full_name }}" value="1">
+                </dd>
+            </dl>
+            <script src="{{ asset('EcAuthLogin40/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_asset_version }}"></script>
+            <script>
+            (function() {
+                // 決めていないパスワードを「********」と表示しない
+                var password = document.getElementById('{{ password_id|e('js') }}');
+                var row = password && password.closest('dl');
+                if (row) {
+                    row.hidden = true;
+                    // 店舗のテーマの display 指定に負けないように隠す
+                    row.style.setProperty('display', 'none', 'important');
+                }
+                // 文字色が背景に対して読めない店舗では、読める色に替える。読み込めなくても欄は使える
+                if (window.EcAuth) {
+                    EcAuth.ui.applyTone(document.querySelector('#ecauth-entry-passkey .ecauth-ui'));
+                }
+            })();
+            </script>
+        {% endif %}
+    {% else %}
+        <dl id="ecauth-entry-passkey" hidden>
+            <dt><label class="ec-label">{{ 'ecauth_login40.front.entry.label'|trans }}</label></dt>
+            <dd>
+                <link rel="stylesheet" href="{{ asset('EcAuthLogin40/assets/css/ecauth-auth.css', 'plugin') }}?v={{ ecauth_asset_version }}">
+                <div class="ecauth-ui">
+                    <label class="ecauth-ui-choice">
+                        <input type="checkbox" id="{{ id }}" name="{{ full_name }}" value="1"{% if checked %} checked{% endif %}>
+                        <span>{{ 'ecauth_login40.front.entry.checkbox'|trans }}</span>
+                    </label>
+                    <div class="ecauth-ui-hint">{{ 'ecauth_login40.front.entry.hint'|trans }}</div>
+                    {# パスワード欄が消えた理由を、消えた場所の近くで伝える #}
+                    <div id="ecauth-entry-passkey-note" class="ecauth-ui-notice" role="status" hidden>{{ 'ecauth_login40.front.entry.no_password'|trans }}</div>
+                </div>
+            </dd>
+        </dl>
+        <script src="{{ asset('EcAuthLogin40/assets/js/ecauth-auth.umd.js', 'plugin') }}?v={{ ecauth_asset_version }}"></script>
+        <script>
+        (function() {
+            var row = document.getElementById('ecauth-entry-passkey');
+            var checkbox = document.getElementById('{{ id|e('js') }}');
+            var note = document.getElementById('ecauth-entry-passkey-note');
+            var password = document.getElementById('{{ password_id|e('js') }}');
+            var passwordRow = password && password.closest('dl');
+            if (!passwordRow || location.protocol !== 'https:' || typeof window.PublicKeyCredential === 'undefined') {
+                checkbox.checked = false;
+                setHidden(row, true);
+
+                return;
+            }
+            // 選んでからパスワードを入力するかが決まるので、パスワード欄の前に置く
+            passwordRow.parentNode.insertBefore(row, passwordRow);
+            setHidden(row, false);
+            // 文字色が背景に対して読めない店舗では、読める色に替える。読み込めなくても欄は使える
+            if (window.EcAuth) {
+                EcAuth.ui.applyTone(row.querySelector('.ecauth-ui'));
+            }
+            checkbox.addEventListener('change', toggle);
+            // ブラウザの「戻る」で開き直すと、チェックの状態だけが後から戻る
+            window.addEventListener('pageshow', toggle);
+            toggle();
+
+            function toggle() {
+                setHidden(passwordRow, checkbox.checked);
+                note.hidden = !checkbox.checked;
+                passwordRow.querySelectorAll('input').forEach(function(input) {
+                    input.disabled = checkbox.checked;
+                });
+            }
+
+            // 本体や店舗のテーマの display 指定に負けないように隠す。この行は .ecauth-ui の外にある
+            function setHidden(element, hidden) {
+                element.hidden = hidden;
+                if (hidden) {
+                    element.style.setProperty('display', 'none', 'important');
+                } else {
+                    element.style.removeProperty('display');
+                }
+            }
+        })();
+        </script>
+    {% endif %}
+{% endblock %}

@@ -7,8 +7,10 @@ use Rector\Set\ValueObject\SetList;
 
 return static function (RectorConfig $rectorConfig): void {
     $rectorConfig->paths([
+        __DIR__.'/../Command',
         __DIR__.'/../Controller',
         __DIR__.'/../Entity',
+        __DIR__.'/../EventListener',
         __DIR__.'/../Form',
         __DIR__.'/../Http',
         __DIR__.'/../Repository',

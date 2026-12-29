@@ -4,8 +4,10 @@ parameters:
     # 7.1 で使えない関数・構文を使っていればここで検出される。
     phpVersion: 70100
     paths:
+        - Command
         - Controller
         - Entity
+        - EventListener
         - Form
         - Http
         - Repository

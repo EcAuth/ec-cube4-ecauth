@@ -6,7 +6,7 @@ ecauth_login40.admin.config.signup.intro: 本プラグインのご利用には�
 ecauth_login40.admin.config.signup.first_time.header: はじめて EcAuth をご利用の場合
 ecauth_login40.admin.config.signup.first_time.step1: 下の「EcAuth に申し込む」ボタンから申込フォームを開き、メールアドレスとサイトの情報を入力します。
 ecauth_login40.admin.config.signup.first_time.step2: 入力したメールアドレス宛に確認メールが届きます。メール内のリンクを開くと、EcAuth のアカウントが作成されます。
-ecauth_login40.admin.config.signup.first_time.step3: EcAuth のマイページに Client ID と Client Secret が表示されます。これを下の「EcAuth 接続設定」に入力し、「登録」ボタンを押してください。
+ecauth_login40.admin.config.signup.first_time.step3: EcAuth のマイページに管理者用の Client ID と Client Secret が表示されます。これを下の「EcAuth 接続設定」に入力し、「登録」ボタンを押してください。
 ecauth_login40.admin.config.signup.link: EcAuth に申し込む
 ecauth_login40.admin.config.signup.registered.header: すでにお申し込み済みの場合
 ecauth_login40.admin.config.signup.registered.description: 申込は不要です。EcAuth のマイページを開くと、ご契約中のショップの Client ID と Client Secret を確認できます。Client Secret が分からなくなった場合は、マイページから再発行できます。
@@ -14,8 +14,8 @@ ecauth_login40.admin.config.signup.mypage.link: EcAuth マイページを開く
 ecauth_login40.admin.config.header: EcAuth 接続設定
 ecauth_login40.admin.config.ecauth_base_url: EcAuth URL
 ecauth_login40.admin.config.ecauth_base_url.help: 通常は未入力で構いません。Client ID から自動解決されます。ステージング・開発環境では直接 URL を指定できますが、許可されたホスト（既定では ec-auth.io のサブドメイン）のみ登録できます。
-ecauth_login40.admin.config.client_id: Client ID
-ecauth_login40.admin.config.client_secret: Client Secret
+ecauth_login40.admin.config.client_id: 管理者用 Client ID
+ecauth_login40.admin.config.client_secret: 管理者用 Client Secret
 ecauth_login40.admin.config.rp_id: RP ID
 ecauth_login40.admin.config.rp_id.help: 未設定の場合、サイトのホスト名が使用されます。
 ecauth_login40.admin.config.advanced_settings: 高度な設定
@@ -28,6 +28,31 @@ ecauth_login40.admin.config.tenant_changed.cleared: 接続先のテナントが�
 ecauth_login40.admin.config.tenant_changed.no_target: 接続先のテナントが変わりました。
 ecauth_login40.admin.config.tenant_changed.base_url_reused: 新しい Client ID から EcAuth URL を解決できなかったため、これまでの EcAuth URL (%url%) をそのまま使用します。接続先が正しいか確認してください。
 ecauth_login40.admin.config.base_url.not_allowed: EcAuth URL が許可されていないホストを指しています。https で始まる正しい EcAuth の URL を指定してください。開発・ステージング環境のホストを使う場合は、環境変数 ECAUTH_ALLOWED_HOSTS に追加してください。
+ecauth_login40.admin.config.purpose.front_in_admin: これはお客様用の Client ID です。管理者用の Client ID を入力してください。
+ecauth_login40.admin.config.purpose.admin_in_front: これは管理者用の Client ID です。お客様用の Client ID を入力してください。
+ecauth_login40.admin.config.purpose.unverified: 管理者用 Client ID が管理者用のものか確認できませんでした。お客様用の Client ID を入力していないか確認してください。
+ecauth_login40.admin.config.front.header: お客様用の接続設定
+ecauth_login40.admin.config.front.description: ショップの会員がパスキーでログインできるようにする設定です。EcAuth のマイページで、お客様用の Client ID と Client Secret を確認して入力してください。使わない場合は空のままで構いません。
+ecauth_login40.admin.config.front.client_id: お客様用 Client ID
+ecauth_login40.admin.config.front.client_secret: お客様用 Client Secret
+ecauth_login40.admin.config.front.client_id_required: お客様用 Client ID を入力してください。
+ecauth_login40.admin.config.front.secret_required: お客様用 Client ID に対応する Client Secret を入力してください。
+ecauth_login40.admin.config.front.tenant_mismatch: 管理者用とは別のショップの Client ID です。管理者用と同じショップのお客様用 Client ID を入力してください。
+ecauth_login40.admin.config.front.not_found: お客様用 Client ID が見つかりませんでした。EcAuth のマイページで確認してください。
+ecauth_login40.admin.config.front.tenant_unverified: お客様用 Client ID が管理者用と同じショップのものか確認できませんでした。入力した値が正しいか確認してください。
+ecauth_login40.admin.config.front.client_changed.caution: 別の Client ID に変更すると、会員が登録したパスキーは使えなくなり、登録し直しが必要になります。空にすると会員のパスキーは使えなくなりますが、同じ Client ID に戻せばまた使えます。
+ecauth_login40.admin.config.front.client_changed.confirm: お客様用 Client ID を変更しようとしています。会員が登録したパスキーはすべて使えなくなり、登録し直しが必要になります。よろしいですか？
+ecauth_login40.admin.config.front.client_changed.cleared: お客様用 Client ID が変わったため、会員 %count% 人分のパスキーの紐付けを解除しました。
+ecauth_login40.admin.config.front.icon.title: パスキーのアイコンやバナーを表示する（任意）
+ecauth_login40.admin.config.front.icon.description: ログイン画面に、パスキーのアイコンや「パスキーでログインできます」といったバナーを表示できます。表示しなくても、パスキーは使えます。
+ecauth_login40.admin.config.front.icon.step.get: パスキーのアイコンは FIDO Alliance の商標です。FIDO Alliance のページから、利用規約に同意して入手します。アイコンの色は変えられません。明るい背景には黒、濃い背景には白のファイルを使ってください。
+ecauth_login40.admin.config.front.icon.step.get.link: パスキーのアイコンを入手する（FIDO Alliance）
+ecauth_login40.admin.config.front.icon.step.upload: 「コンテンツ管理 > ファイル管理」を開き、最初に表示されるフォルダー（user_data）に画像をアップロードします。別のフォルダーに置く場合は、次の例のファイル名の前にフォルダー名を足してください。
+ecauth_login40.admin.config.front.icon.step.place: 「コンテンツ管理 > ページ管理」の「MYページ/ログイン」で、表示したい場所に次のように書きます。ファイル名と大きさは、アップロードした画像に合わせてください。
+ecauth_login40.admin.config.front.icon.note: 「パスキーでログイン」のボタンは、この囲みの中の、画像の下に表示されます。囲みを書かない場合は、今までどおり「ログイン」ボタンの下に表示されます。バナーには、店舗で作った画像も使えます。
+ecauth_login40.admin.config.front.customer_activate.title: '警告: 会員登録時の確認メール（仮会員）が無効です'
+ecauth_login40.admin.config.front.customer_activate.notice: 登録されたメールアドレスが本人のものか確かめられないため、お客様用のパスキーを使う場合は有効にしてください。無効のままでは、パスキーだけでの新規会員登録を使えません。
+ecauth_login40.admin.config.front.customer_activate.link: 店舗設定を開く
 ecauth_login40.admin.config.required: 必須
 ecauth_login40.admin.config.save: 登録
 ecauth_login40.admin.config.back: 戻る
@@ -97,3 +122,88 @@ ecauth_login40.admin.login.password_disabled.notice_unavailable: パスワード
 ecauth_login40.admin.callback.error: 認証に失敗しました。
 ecauth_login40.admin.callback.state_mismatch: 認証リクエストが不正です。
 ecauth_login40.admin.callback.user_not_found: 対応する管理者アカウントが見つかりません。
+
+# 店舗: ログイン画面
+ecauth_login40.front.login.button: パスキーでログイン
+ecauth_login40.front.login.processing: 認証しています
+ecauth_login40.front.login.or: または
+ecauth_login40.front.login.hint: パスキーは、ログイン後にマイページの「パスキー」から登録できます。
+ecauth_login40.front.login.error: パスキーでログインできませんでした。もう一度お試しいただくか、パスワードでログインしてください。
+# NotAllowedError は、キャンセルと「使えるパスキーが無い」の両方で起き、区別できない。
+ecauth_login40.front.login.cancelled: パスキーでのログインを中止しました。パスキーをまだ登録していない場合は、パスワードでログインしてください。
+ecauth_login40.front.login.unknown_credential: このパスキーは登録されていません。パスワードでログインしてから、マイページで登録し直してください。
+# 管理画面と店舗はドメインが同じなので、端末の候補に管理者のパスキーも並ぶ。
+ecauth_login40.front.login.b2b_credential: 選択したパスキーは、お客様のログインには使えません。会員のメールアドレスが表示されているパスキーを選んでください。
+
+# 店舗: マイページ
+ecauth_login40.front.mypage.title: パスキー
+ecauth_login40.front.mypage.description: パスキーを登録すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードの入力は要りません。
+ecauth_login40.front.mypage.list_error: パスキーの一覧を取得できませんでした。時間をおいて開き直してください。
+ecauth_login40.front.mypage.empty: 登録済みのパスキーはありません。
+ecauth_login40.front.mypage.created_at: "登録: %date%"
+ecauth_login40.front.mypage.last_used_at: "最後に使った日時: %date%"
+ecauth_login40.front.mypage.never_used: まだ使っていません
+ecauth_login40.front.mypage.unknown_device: 名前のないパスキー
+ecauth_login40.front.mypage.delete: 削除
+ecauth_login40.front.mypage.delete.confirm: このパスキーを削除しますか？削除すると、このパスキーではログインできなくなります。
+ecauth_login40.front.mypage.delete.submit: 削除する
+ecauth_login40.front.mypage.delete.cancel: やめる
+ecauth_login40.front.mypage.delete.success: パスキーを削除しました。
+ecauth_login40.front.mypage.delete.error: パスキーを削除できませんでした。時間をおいてお試しください。
+ecauth_login40.front.mypage.add: パスキーを追加
+ecauth_login40.front.mypage.add.success: パスキーを追加しました。
+ecauth_login40.front.mypage.not_supported: このブラウザではパスキーを追加できません。パスキーに対応したブラウザで開いてください。
+ecauth_login40.front.mypage.reauth.title: ご本人の確認
+ecauth_login40.front.mypage.reauth.description: パスキーを追加する前に、ご本人であることを確認します。
+ecauth_login40.front.mypage.reauth.password: パスワード
+ecauth_login40.front.mypage.reauth.password.submit: パスワードで確認
+ecauth_login40.front.mypage.reauth.password.error: パスワードが正しくありません。
+ecauth_login40.front.mypage.reauth.passkey.submit: 登録済みのパスキーで確認
+ecauth_login40.front.mypage.reauth.passkey.error: ログイン中の会員のパスキーではないため、確認できませんでした。
+ecauth_login40.front.mypage.create.title: パスキーの作成
+ecauth_login40.front.mypage.create.description: ご本人の確認ができました。この端末の案内に沿って、パスキーを作成してください。
+ecauth_login40.front.mypage.create.submit: パスキーを作成
+ecauth_login40.front.mypage.create.already_registered: この端末のパスキーは、すでに登録されています。
+ecauth_login40.front.mypage.create.conflict: 登録の途中で会員情報が変わりました。もう一度「パスキーを作成」を押してください。
+ecauth_login40.front.mypage.create.reauth_required: ご本人の確認の有効期限が切れました。もう一度確認してください。
+ecauth_login40.front.mypage.create.error: パスキーを追加できませんでした。時間をおいてお試しください。
+
+# 店舗: パスワードでログインした直後の、パスキーの設定の案内
+ecauth_login40.front.setup.title: パスキーを設定して、次からのログインを簡単にしましょう
+ecauth_login40.front.setup.description: パスキーを設定すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードの入力は要りません。
+ecauth_login40.front.setup.submit: パスキーを設定する
+ecauth_login40.front.setup.later: 今はしない
+ecauth_login40.front.setup.hint: 後からでも、マイページの「パスキー」から設定できます。
+ecauth_login40.front.setup.success: パスキーを設定しました。次回から、パスキーでログインできます。
+ecauth_login40.front.setup.continue: 続ける
+ecauth_login40.front.setup.not_supported: このブラウザではパスキーを設定できません。
+ecauth_login40.front.setup.expired: パスキーを設定できる時間が過ぎました。マイページの「パスキー」から設定できます。
+ecauth_login40.front.setup.payment_required: 現在、新しいパスキーのご利用を受け付けていません。
+ecauth_login40.front.setup.error: パスキーを設定できませんでした。時間をおいて、マイページの「パスキー」からお試しください。
+
+# 管理画面: 会員
+ecauth_login40.admin.customer.activation_link_renewed: メールアドレスを変えたため、お送り済みの確認メールのリンクは使えなくなりました。会員一覧の「仮会員メール再送」で、新しいアドレスに送ってください。
+
+# 店舗: 会員登録
+ecauth_login40.front.entry.label: パスキー
+ecauth_login40.front.entry.checkbox: パスワードを決めずに、パスキーで登録する
+ecauth_login40.front.entry.hint: 指紋・顔認証や端末の画面ロックでログインします。お送りする確認メールのリンクを開いた後に、パスキーを作成します。
+ecauth_login40.front.entry.no_password: パスワードは設定しません。ログインにはパスキーを使います。
+ecauth_login40.front.entry.confirm: パスワードを決めずに登録します。確認メールのリンクを開いた後に、パスキーを作成してください。
+ecauth_login40.front.entry.create.title: パスキーの作成
+ecauth_login40.front.entry.create.description: パスキーを作成すると、指紋・顔認証や端末の画面ロックでログインできます。パスワードを決めずに登録した方は、ここで作成してください。
+ecauth_login40.front.entry.create.success: パスキーを作成しました。
+ecauth_login40.front.entry.create.login: ログインへ進む
+ecauth_login40.front.entry.create.mypage: マイページへ進む
+ecauth_login40.front.entry.create.forgot: パスワードを決めずに登録し、パスキーを作成できなかった方は、パスワードの再発行をするとログインできます。
+ecauth_login40.front.entry.create.forgot.link: パスワードを再発行する
+ecauth_login40.front.entry.create.not_supported: このブラウザではパスキーを作成できません。
+ecauth_login40.front.entry.create.payment_required: 現在、新しいパスキーのご利用を受け付けていません。会員登録は完了しています。
+ecauth_login40.front.entry.create.expired: パスキーを作成できる時間が過ぎました。ログインした後に、マイページの「パスキー」から追加できます。
+ecauth_login40.front.entry.create.error: パスキーを作成できませんでした。会員登録は完了しています。
+
+# 店舗: 共通
+ecauth_login40.front.processing: 処理しています
+ecauth_login40.front.cancelled: 操作を中止しました。もう一度お試しください。
+ecauth_login40.front.too_many_requests: 操作の回数が多すぎます。しばらく待ってからお試しください。
+ecauth_login40.front.payment_required: 現在、新しいパスキーのご利用を受け付けていません。パスワードでログインしてください。
