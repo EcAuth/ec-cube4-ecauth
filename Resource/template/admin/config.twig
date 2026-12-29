@@ -40,7 +40,13 @@
                     <div class="card rounded border-0 mb-4">
                         <div class="card-header"><span>{{ 'ecauth_login43.admin.config.signup.header'|trans }}</span></div>
                         <div class="card-body">
-                            <p class="mb-4">{{ 'ecauth_login43.admin.config.signup.intro'|trans }}</p>
+                            <p class="mb-3">{{ 'ecauth_login43.admin.config.signup.intro'|trans }}</p>
+                            <p class="mb-4">
+                                {{ 'ecauth_login43.admin.config.guide.description'|trans }}
+                                <a id="ecauth-guide-link" href="{{ guide_url }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="fa fa-external-link me-1"></i>{{ 'ecauth_login43.admin.config.guide.link'|trans }}
+                                </a>
+                            </p>
 
                             <p class="fw-bold mb-2">{{ 'ecauth_login43.admin.config.signup.first_time.header'|trans }}</p>
                             <ol id="ecauth-signup-steps" class="mb-3 ps-4">
@@ -96,7 +102,13 @@
                     <div class="card rounded border-0 mb-4" id="ecauth-front-settings">
                         <div class="card-header"><span>{{ 'ecauth_login43.admin.config.front.header'|trans }}</span></div>
                         <div class="card-body">
-                            <p class="mb-3">{{ 'ecauth_login43.admin.config.front.description'|trans }}</p>
+                            <p class="mb-3">
+                                {{ 'ecauth_login43.admin.config.front.description'|trans }}
+                                {{ 'ecauth_login43.admin.config.front.guide.description'|trans }}
+                                <a id="ecauth-front-guide-link" href="{{ guide_url }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="fa fa-external-link me-1"></i>{{ 'ecauth_login43.admin.config.guide.link'|trans }}
+                                </a>
+                            </p>
                             <div class="row mb-2">
                                 <div class="col-3">
                                     <span>{{ 'ecauth_login43.admin.config.front.client_id'|trans }}</span>
