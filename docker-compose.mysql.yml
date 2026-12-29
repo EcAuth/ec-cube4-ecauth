@@ -1,0 +1,47 @@
+# MySQL で動かすための上書き。既定（docker-compose.yml）は PostgreSQL。
+#
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.mysql.yml \
+#     up -d --build --wait ec-cube
+#
+# -f で指定すると docker-compose.override.yml は自動では読まれないので、一緒に並べる
+# （プラグインのソースを /plugin にマウントしている）。サービス名（ec-cube）を付けるのは、
+# 使わない postgres を起動しないため。
+#
+# EC-CUBE 本体の docker-compose.mysql.yml にならっている。違うのは、DB とユーザーを
+# MYSQL_DATABASE / MYSQL_USER で作る点（そのユーザーに DB の全権限が付くので、権限を足す SQL が要らない）。
+
+volumes:
+  mysql-database:
+    driver: local
+
+services:
+  ec-cube:
+    environment:
+      DATABASE_URL: "mysql://eccube:password@mysql:3306/eccube_db"
+      DATABASE_SERVER_VERSION: "8.0"
+      DATABASE_CHARSET: utf8mb4
+    # PostgreSQL を待たない（!override で元の depends_on を置き換える）
+    depends_on: !override
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      TZ: Asia/Tokyo
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: eccube_db
+      MYSQL_USER: eccube
+      MYSQL_PASSWORD: password
+    ports:
+      - "13306:3306"
+    volumes:
+      - mysql-database:/var/lib/mysql
+    networks:
+      - backend
+    healthcheck:
+      # 初期化中の一時サーバーは TCP を受けない。127.0.0.1 を指定して、本起動してから healthy にする
+      test: mysqladmin ping -h 127.0.0.1 -ueccube -ppassword
+      interval: 3s
+      timeout: 3s
+      retries: 30
