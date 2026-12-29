@@ -82,6 +82,11 @@ test.describe.serial('導入ガイドのスクリーンショット', () => {
     await login(page);
     await page.goto(`${ADMIN_URL}/ecauth/passkey/`);
     await expect(page.locator('#ecauth-passkey-add')).toBeVisible();
+    // 撮るのは、パスキーを登録する前の表示。パスワードでログインした管理者には一覧が出ず、
+    // 「パスキーでログインしてください」の案内が出る（PasskeyController::index）。導入中の管理者が
+    // 最初に見るのがこの画面で、ガイドでは「パスキーを追加」の場所を示すのに使う。
+    // 一覧が並んだ画像に変えるときは、ガイドの説明も合わせて直す。
+    await expect(page.locator('.c-primaryCol')).toContainText('パスキー一覧を表示するには');
     await page.locator('.c-primaryCol').screenshot({ path: path.join(OUT, 'eccube4-passkey-list.png') });
 
     await page.click('#ecauth-passkey-add');
