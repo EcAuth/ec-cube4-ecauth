@@ -139,8 +139,7 @@ class CustomerEntryListener implements EventSubscriberInterface
         if ($request === null || $request->attributes->get('_route') !== 'entry_activate' || !$Customer instanceof Customer) {
             return;
         }
-        // お客様用を設定していない間は、メールアドレスを変えても確認リンクが変わらない
-        // （CustomerChangeListener）。どのアドレスで開いたか分からないので、確認済みにしない。
+        // お客様用を設定していない店舗では使わないので、記録しない。
         if (!$this->customerPasskeyService->isAvailable()) {
             return;
         }
