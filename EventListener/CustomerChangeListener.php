@@ -56,7 +56,12 @@ class CustomerChangeListener
                 $actions[] = [$entity, CustomerSyncPolicy::ACTION_DELETE];
             }
         }
-        if ($actions === [] && $emailChanged === []) {
+        // お客様用を一度も設定していない店舗でも行う。変えずにおくと、後で設定したときに、変える前の
+        // アドレスに届いたリンクで、変えた後のアドレスが確認済みになる。
+        foreach ($emailChanged as $Customer) {
+            $this->renewActivationLink($entityManager, $unitOfWork, $Customer);
+        }
+        if ($actions === []) {
             return;
         }
 
@@ -66,9 +71,6 @@ class CustomerChangeListener
         $clientId = $Config ? (string) ($Config->getFrontClientId() ?: $Config->getFrontSubjectClientId()) : '';
         if ($clientId === '') {
             return;
-        }
-        foreach ($emailChanged as $Customer) {
-            $this->renewActivationLink($entityManager, $unitOfWork, $Customer);
         }
         foreach ($actions as [$Customer, $action]) {
             $this->record($entityManager, $unitOfWork, $clientId, $Customer, $action);
